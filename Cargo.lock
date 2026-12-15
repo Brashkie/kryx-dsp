@@ -296,8 +296,8 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "kc-core"
-version = "0.7.0"
-source = "git+https://github.com/Brashkie/kryx-core#88bec49c151a485b01d6b2e2110e3e4707b27303"
+version = "1.0.0"
+source = "git+https://github.com/Brashkie/kryx-core#e111deb32f1253c65809e4959c28fb8aeb2e6e3f"
 dependencies = [
  "anyhow",
  "arc-swap",
