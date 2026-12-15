@@ -132,18 +132,28 @@ caché, cada muestra de salida lee una fila en vez de dos, y no se interpola nad
 Las razones que no se pueden reducir caen a una grilla interpolada de 512 filas;
 `.isExact` dice qué ruta tomó cada par.
 
-Un segundo de audio mono a 48 kHz, medido con la suite de criterion de arriba:
+Un segundo de audio mono a 48 kHz, medido con las suites de criterion de arriba:
 
-| caso                  | tiempo   | × tiempo real |
-| --------------------- | -------- | ------------- |
-| sinc 48k → 44.1k, q16 | 0.708 ms | 1 410×        |
-| sinc 48k → 24k, q16   | 0.278 ms | 3 600×        |
-| sinc 44.1k → 48k, q32 | 1.465 ms | 680×          |
+| caso                  | tiempo    | × tiempo real |
+| --------------------- | --------- | ------------- |
+| sinc 48k → 44.1k, q16 | 0.708 ms  | 1 410×        |
+| sinc 48k → 24k, q16   | 0.278 ms  | 3 600×        |
+| sinc 44.1k → 48k, q32 | 1.465 ms  | 680×          |
+| equalizer, 8 bandas   | 657 µs    | 1 520×        |
+| biquad, una banda     | 189 µs    | 5 300×        |
+| soft clip             | 68 µs     | 14 700×       |
+| peak / rms            | 13 / 8 µs | 75 000×+      |
 
-Son 5–8× más rápido que `0.3.0` con la misma exactitud (96–103 dB de SNR contra
-un tono analítico), sin `unsafe`, sin intrínsecos y sin un segundo lenguaje: el
-core sigue con `#![forbid(unsafe_code)]`. En [PERF.md](./PERF.md) está el método,
-los números y lo que se midió y se descartó.
+El resampler es 5–8× más rápido que `0.3.0` con la misma exactitud (96–103 dB de
+SNR contra un tono analítico). El equalizer de 8 bandas es 2.3× más rápido que
+`0.4.0` y **bit a bit idéntico**: sus bandas se fusionan de a pares desfasados
+para que las recurrencias seriales se solapen, lo que reordena el trabajo y no la
+aritmética. `soft_clip` es 8.9× más rápido, con 1.5 ULP de f32 respecto de
+`f32::tanh`.
+
+Todo sin `unsafe`, sin intrínsecos y sin un segundo lenguaje: el core sigue con
+`#![forbid(unsafe_code)]`. En [PERF.md](./PERF.md) está el método, los números y
+lo que se midió y se descartó por no ganar nada.
 
 ## Roadmap
 

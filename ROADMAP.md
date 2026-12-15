@@ -27,8 +27,13 @@ need."
   rational phases, 5–8× on the sinc resampler. Hand-written intrinsics, 
   `target-cpu=native` and a Zig kernel were all measured and dropped — they
   bought nothing once the table layout was fixed.
-- Criterion coverage for the filters and the equalizer (the resampler was the
-  measured hot spot, so it went first).
+- ✅ Criterion coverage for the filters, the equalizer, the effects and the
+  sample math, with a copy-only case as the memory floor. Done in 0.5.0:
+  `soft_clip` 8.9× (its `tanh` was a scalar library call), the 8-band equalizer
+  2.3× and bit-exact (bands fused in skewed pairs so their serial recurrences
+  overlap), `rms` 3.9× and `peak` 1.8× (independent accumulators). A two-sample
+  unrolled biquad and hand-forced lanes in `soft_clip` were measured at 0% and
+  dropped.
 - Zero-copy sample passing across N-API where it beats the current copy.
 
 ## H3 — Reach & effects

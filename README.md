@@ -131,18 +131,28 @@ each output sample reads one row instead of two, and nothing is interpolated.
 Other ratios fall back to a 512-row interpolated grid; `.isExact` tells you
 which path a pair took.
 
-One second of 48 kHz mono, measured by the criterion suite above:
+One second of 48 kHz mono, measured by the criterion suites above, so
+"× realtime" is `1 s / time`:
 
 | case                  | time     | × realtime |
 | --------------------- | -------- | ---------- |
 | sinc 48k → 44.1k, q16 | 0.708 ms | 1 410×     |
 | sinc 48k → 24k, q16   | 0.278 ms | 3 600×     |
 | sinc 44.1k → 48k, q32 | 1.465 ms | 680×       |
+| equalizer, 8 bands    | 657 µs   | 1 520×     |
+| biquad, one band      | 189 µs   | 5 300×     |
+| soft clip             | 68 µs    | 14 700×    |
+| peak / rms            | 13 / 8 µs | 75 000×+  |
 
-That is 5–8× faster than `0.3.0` at identical accuracy (96–103 dB SNR against an
-analytic tone), with no `unsafe`, no intrinsics and no second language — the
-core still carries `#![forbid(unsafe_code)]`. [PERF.md](./PERF.md) has the
-method, the numbers, and the approaches that were measured and dropped.
+The resampler is 5–8× faster than `0.3.0` at identical accuracy (96–103 dB SNR
+against an analytic tone). The 8-band equalizer is 2.3× faster than `0.4.0` and
+**bit-identical** to it: its bands are fused in skewed pairs so their serial
+recurrences overlap, which reorders the work and not the arithmetic. `soft_clip`
+is 8.9× faster, within 1.5 f32 ULP of `f32::tanh`.
+
+All of it with no `unsafe`, no intrinsics and no second language — the core
+still carries `#![forbid(unsafe_code)]`. [PERF.md](./PERF.md) has the method, the
+numbers, and the approaches that were measured and dropped for buying nothing.
 
 ## Roadmap
 

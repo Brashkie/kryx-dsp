@@ -6,6 +6,10 @@
 //! [`crate::stages`]; the math stays separate (Rule 1: the generic doesn't know
 //! the specific).
 
+/// Samples handled per iteration by the reductions below. Eight f32 is one
+/// 256-bit vector; narrower machines split it into two 128-bit ones.
+const LANES: usize = 8;
+
 /// Scale every sample by `factor` in place (a linear gain / volume change).
 #[inline]
 pub fn gain(samples: &mut [f32], factor: f32) {
@@ -33,7 +37,23 @@ pub fn clamp(samples: &mut [f32]) {
 
 /// Peak absolute amplitude across the buffer (0.0 for an empty buffer).
 pub fn peak(samples: &[f32]) -> f32 {
-    samples.iter().fold(0.0, |m, s| m.max(s.abs()))
+    // Eight running maxima instead of one. A single accumulator makes the
+    // reduction a serial chain — one comparison latency per sample — and the
+    // vectorizer will not reassociate it on its own. Splitting it into
+    // independent lanes is the same result (max is exact and order-free here,
+    // and every input takes the same branch) at a fraction of the time.
+    let mut acc = [0.0f32; LANES];
+    let mut chunks = samples.chunks_exact(LANES);
+    for c in chunks.by_ref() {
+        for (a, s) in acc.iter_mut().zip(c) {
+            *a = a.max(s.abs());
+        }
+    }
+    let mut m = acc.iter().fold(0.0f32, |m, a| m.max(*a));
+    for s in chunks.remainder() {
+        m = m.max(s.abs());
+    }
+    m
 }
 
 /// Root-mean-square level across the buffer (0.0 for an empty buffer).
@@ -41,7 +61,23 @@ pub fn rms(samples: &[f32]) -> f32 {
     if samples.is_empty() {
         return 0.0;
     }
-    let sum_sq: f32 = samples.iter().map(|s| s * s).sum();
+    // Same reasoning as `peak`: independent partial sums so the reduction is
+    // not a serial chain. Unlike max, float addition is not associative, so the
+    // result can differ from a strict left-to-right sum by a rounding step —
+    // and splitting the sum is in fact the more accurate of the two, since each
+    // lane accumulates a shorter series.
+    let mut acc = [0.0f32; LANES];
+    let mut chunks = samples.chunks_exact(LANES);
+    for c in chunks.by_ref() {
+        for (a, s) in acc.iter_mut().zip(c) {
+            *a += s * s;
+        }
+    }
+    let mut sum_sq =
+        ((acc[0] + acc[4]) + (acc[1] + acc[5])) + ((acc[2] + acc[6]) + (acc[3] + acc[7]));
+    for s in chunks.remainder() {
+        sum_sq += s * s;
+    }
     (sum_sq / samples.len() as f32).sqrt()
 }
 

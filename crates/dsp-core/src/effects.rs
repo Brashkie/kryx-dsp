@@ -147,12 +147,76 @@ impl Limiter {
     }
 }
 
+/// 2 / ln(2) — turns `exp(2u)` into `2^(u * LOG2E_2)`.
+const LOG2E_2: f32 = 2.885_39;
+
+/// `tanh(u)`, within about 1.5 f32 ULP of [`f32::tanh`], branch-free, and built
+/// only from arithmetic and bit moves so a loop over it vectorizes.
+/// `f32::tanh` is a scalar library call, which blocks the vectorizer and made
+/// this the slowest operation in the crate.
+///
+/// Exactly `tanh(u) = (e - 1) / (e + 1)` with `e = exp(2u)`, evaluated so that
+/// the cancellation in `e - 1` never happens:
+///
+/// - `e` is `2^v` with `v = 2u / ln 2`, split into an integer `k` and a
+///   fraction `f` in `[-0.5, 0.5]`, so `e = scale * (1 + q)` where
+///   `scale = 2^k` and `q = 2^f - 1`.
+/// - The polynomial computes `q` directly — factored so the leading 1 never
+///   enters it — which keeps full relative accuracy as `u` approaches zero.
+/// - Then `e - 1 = scale * q + (scale - 1)` and `e + 1 = scale * q + (scale + 1)`.
+///   At `k = 0` the first reduces to exactly `q`, so there is nothing to cancel,
+///   and no separate branch for small inputs is needed.
+///
+/// The result is clamped to 1: the approximation can land an ULP above it, and
+/// a saturator that overshoots its own threshold would be a defect. The clamp
+/// also makes the saturated tail exact, so large and infinite inputs land on 1.
+///
+/// Verified against `f32::tanh` over a dense sweep in `tanh_fast_matches_std`.
+#[inline]
+fn tanh_fast(u: f32) -> f32 {
+    // Keep the exponent field in range; tanh saturates long before either end.
+    let v = (u.abs() * LOG2E_2).clamp(-126.0, 126.0);
+
+    // Round to nearest even by adding 1.5 * 2^23: the add pushes the fractional
+    // bits out of the mantissa, and subtracting the same constant brings the
+    // value back. Pure arithmetic — `round_ties_even` lowers to a library call
+    // on a baseline x86-64 target, which would block vectorization.
+    const MAGIC: f32 = 12_582_912.0;
+    const MAGIC_BITS: u32 = 0x4B40_0000;
+    let z = v + MAGIC;
+    let k = z - MAGIC;
+    let f = v - k;
+
+    // q = 2^f - 1 on [-0.5, 0.5].
+    let p = 1.540_353e-4f32;
+    let p = p * f + 1.333_355_8e-3;
+    let p = p * f + 9.618_129e-3;
+    let p = p * f + 5.550_411e-2;
+    let p = p * f + 2.402_265e-1;
+    let p = p * f + 6.931_472e-1;
+    let q = p * f;
+
+    // `z` already holds `k` in the low bits of its mantissa, so the biased
+    // exponent of 2^k is one integer add away. Going through `k as i32` instead
+    // would emit Rust's saturating float-to-int sequence, whose range checks
+    // defeat the vectorizer — and `v` is already clamped, so there is nothing
+    // left to check.
+    let biased = z.to_bits().wrapping_sub(MAGIC_BITS).wrapping_add(127);
+    let scale = f32::from_bits(biased << 23);
+
+    let sq = scale * q;
+    ((sq + (scale - 1.0)) / (sq + (scale + 1.0)))
+        .min(1.0)
+        .copysign(u)
+}
+
 /// Stateless soft clip: `y = threshold * tanh(x / threshold)`. Smoothly
 /// saturates toward `±threshold` instead of hard-clipping.
 pub fn soft_clip(samples: &mut [f32], threshold: f32) {
     let t = threshold.max(1.0e-6);
+    let inv = 1.0 / t;
     for s in samples {
-        *s = t * (*s / t).tanh();
+        *s = t * tanh_fast(*s * inv);
     }
 }
 
@@ -160,6 +224,58 @@ pub fn soft_clip(samples: &mut [f32], threshold: f32) {
 mod tests {
     use super::*;
     use std::f32::consts::PI;
+
+    #[test]
+    fn tanh_fast_matches_std() {
+        // Dense sweep across the whole useful range and well past saturation.
+        // One f32 ULP at magnitude 1 is 1.19e-7, so this tolerance is a little
+        // over one ULP — the precision of the type itself.
+        let mut worst = 0.0f32;
+        let mut worst_at = 0.0f32;
+        for i in -240_000..=240_000 {
+            let u = i as f32 / 20_000.0; // [-12, 12] in steps of 5e-5
+            let e = (tanh_fast(u) - u.tanh()).abs();
+            if e > worst {
+                worst = e;
+                worst_at = u;
+            }
+        }
+        assert!(worst < 2.5e-7, "max error {worst} at u={worst_at}");
+        assert_eq!(tanh_fast(0.0), 0.0);
+        assert_eq!(tanh_fast(-0.0), 0.0);
+        assert_eq!(tanh_fast(40.0), 1.0);
+        assert_eq!(tanh_fast(-40.0), -1.0);
+        assert_eq!(tanh_fast(f32::INFINITY), 1.0);
+    }
+
+    #[test]
+    fn tanh_fast_is_odd_bounded_and_near_monotone() {
+        // Two ULP of wobble is allowed, and only shows up in the saturated tail
+        // where f32 cannot represent finer steps anyway. Never exceeding 1 is
+        // not negotiable: a saturator must not overshoot its own threshold.
+        const TWO_ULP: f32 = 2.4e-7;
+        let mut prev = f32::NEG_INFINITY;
+        for i in -120_000..=120_000 {
+            let u = i as f32 / 10_000.0;
+            let y = tanh_fast(u);
+            assert!(y.abs() <= 1.0, "overshoot {y} at u={u}");
+            assert!(y >= prev - TWO_ULP, "dropped {} at u={u}", prev - y);
+            prev = y;
+            assert!((y + tanh_fast(-u)).abs() < 1.0e-9, "not odd at u={u}");
+        }
+    }
+
+    #[test]
+    fn soft_clip_never_exceeds_threshold() {
+        let mut buf: Vec<f32> = (-2_000..=2_000)
+            .map(|i| i as f32 / 100.0)
+            .chain([f32::INFINITY, -1e9])
+            .collect();
+        soft_clip(&mut buf, 0.8);
+        for v in &buf {
+            assert!(v.abs() <= 0.8, "overshoot {v}");
+        }
+    }
 
     #[test]
     fn dc_blocker_removes_dc_passes_tone() {

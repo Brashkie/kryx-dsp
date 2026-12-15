@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.5.0] — 2026-12-15
+
+Filters, effects and sample math (ROADMAP H2), measured the same way the
+resampler was. `soft_clip` is **8.9×** faster, the 8-band equalizer **2.3×** and
+bit-identical, `rms` **3.9×**. Still no `unsafe`, no intrinsics, no second
+language. Method, numbers and the rejected approaches are in [PERF.md](PERF.md).
+
+### Changed
+- `soft_clip` no longer calls `f32::tanh`. That is a scalar library call, which
+  blocks the vectorizer and made a stateless per-sample map the slowest
+  operation in the crate — slower than a biquad. It is now computed in-crate
+  from `(e - 1) / (e + 1)` with `e = exp(2u)`, arranged so nothing cancels and
+  nothing branches, within about 1.5 f32 ULP of `f32::tanh` and clamped so the
+  saturator can never overshoot its own threshold. 606 µs → **68 µs**.
+- `Equalizer::process` runs bands two at a time in a single pass, the second
+  lagging the first by one sample, so the two serial recurrences overlap instead
+  of queueing. This reorders the work, not the arithmetic: the output is
+  **bit-identical** to running the bands one after another, asserted for 1–6
+  bands. 8 bands 1 517 µs → **657 µs**; 3 bands 562 µs → **343 µs**.
+- `samples::peak` and `samples::rms` carry eight independent accumulators
+  instead of one, so neither reduction is a serial chain. `rms` 30.6 µs →
+  **7.9 µs** (near the memory floor), `peak` 22.7 µs → **12.8 µs**.
+
+### Added
+- `benches/filters.rs` — criterion coverage for the biquads, the equalizer, the
+  effects and the sample math, including a copy-only case as the memory floor.
+- Tests: `tanh_fast` against `f32::tanh` over a dense sweep, oddness, bounds and
+  near-monotonicity; `soft_clip` never exceeding its threshold (infinities
+  included); and `pairing_is_bit_exact` for the equalizer.
+- [PERF.md](PERF.md) — restored (it was missing from the 0.4.0 commit) and
+  extended with the 0.5.0 findings, plus what was measured and dropped: a
+  two-sample unrolled biquad (0%), hand-forced lanes in `soft_clip` (0%), and
+  the note that AVX2 would reach 41 µs there but needs `unsafe` dispatch.
+
+### Unchanged
+- A single `Biquad` stays latency-bound at about 4 ns per sample; the win needed
+  two chains to overlap, and one chain has nothing to overlap with. `limiter`,
+  `dc_blocker`, `delay` and `gain` were measured and left alone.
+
 ## [0.4.0] — 2026-12-14
 
 Resampler performance (ROADMAP H2). The sinc resampler is **5–8× faster** at
