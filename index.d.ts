@@ -102,6 +102,13 @@ export declare class SincResampler {
   process(input: Float32Array): Float32Array
   /** Clear state (fresh stream); keeps the rate ratio and kernel. */
   reset(): void
+  /**
+   * Whether this rate pair resolved to exact rational phases — the fast path,
+   * with no phase interpolation. True for every standard rate pair.
+   */
+  get isExact(): boolean
+  /** Output samples per input sample (`to / from`). */
+  get ratio(): number
 }
 /** A DC blocker — removes the 0 Hz offset, passes everything else. */
 export declare class DcBlocker {

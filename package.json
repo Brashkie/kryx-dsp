@@ -1,6 +1,6 @@
 {
   "name": "@kryxjs/dsp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Audio DSP processing for the Kryx multimedia ecosystem — sample math, biquad filters, resampling, effects (ESM + CJS + TypeScript)",
   "type": "commonjs",
   "main": "./dist/index.cjs",
@@ -50,7 +50,8 @@
     "README.es.md",
     "LICENSE",
     "NOTICE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "PERF.md"
   ],
   "keywords": [
     "audio",
@@ -93,13 +94,13 @@
     }
   },
   "optionalDependencies": {
-    "@kryxjs/dsp-win32-x64-msvc": "0.3.0",
-    "@kryxjs/dsp-win32-arm64-msvc": "0.3.0",
-    "@kryxjs/dsp-darwin-x64": "0.3.0",
-    "@kryxjs/dsp-darwin-arm64": "0.3.0",
-    "@kryxjs/dsp-linux-x64-gnu": "0.3.0",
-    "@kryxjs/dsp-linux-x64-musl": "0.3.0",
-    "@kryxjs/dsp-linux-arm64-gnu": "0.3.0"
+    "@kryxjs/dsp-win32-x64-msvc": "0.4.0",
+    "@kryxjs/dsp-win32-arm64-msvc": "0.4.0",
+    "@kryxjs/dsp-darwin-x64": "0.4.0",
+    "@kryxjs/dsp-darwin-arm64": "0.4.0",
+    "@kryxjs/dsp-linux-x64-gnu": "0.4.0",
+    "@kryxjs/dsp-linux-x64-musl": "0.4.0",
+    "@kryxjs/dsp-linux-arm64-gnu": "0.4.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",

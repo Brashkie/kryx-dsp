@@ -194,7 +194,10 @@ mod tests {
         f.process(&mut buf);
         // 12 kHz is far above a 1 kHz cutoff → strongly attenuated.
         let peak_out = buf[500..].iter().fold(0.0f32, |m, s| m.max(s.abs()));
-        assert!(peak_out < 0.2, "peak {peak_out} should be heavily attenuated");
+        assert!(
+            peak_out < 0.2,
+            "peak {peak_out} should be heavily attenuated"
+        );
     }
 
     #[test]

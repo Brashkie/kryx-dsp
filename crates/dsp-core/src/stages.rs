@@ -196,7 +196,9 @@ impl ResampleStage {
     /// zero-crossings per side, 16 is a good default).
     pub fn sinc(from_hz: f32, to_hz: f32, quality: u32) -> Self {
         Self {
-            resampler: Mutex::new(AnyResampler::Sinc(SincResampler::new(from_hz, to_hz, quality))),
+            resampler: Mutex::new(AnyResampler::Sinc(SincResampler::new(
+                from_hz, to_hz, quality,
+            ))),
         }
     }
 }
@@ -346,7 +348,10 @@ mod tests {
     async fn gain_stage_doubles_samples_through_a_pipeline() {
         // Runs the stage through a real core Pipeline — the integration that
         // proves a DSP stage drops into Kryx unchanged.
-        let p = Pipeline::builder().stage(GainStage::new(2.0)).build().unwrap();
+        let p = Pipeline::builder()
+            .stage(GainStage::new(2.0))
+            .build()
+            .unwrap();
         let out = p.process(audio(&[0.1, -0.2, 0.3])).await.unwrap();
         assert_eq!(out.len(), 1);
         let got = bytes_to_f32(out[0].data());
@@ -386,7 +391,8 @@ mod tests {
             .stage(ResampleStage::linear(2_000.0, 1_000.0))
             .build()
             .unwrap();
-        let out = p.process(audio(&(0..1_000).map(|n| n as f32).collect::<Vec<_>>()))
+        let out = p
+            .process(audio(&(0..1_000).map(|n| n as f32).collect::<Vec<_>>()))
             .await
             .unwrap();
         assert_eq!(out.len(), 1);
@@ -432,7 +438,10 @@ mod tests {
     async fn equalizer_stage_runs_through_a_pipeline() {
         let mut eq = crate::equalizer::Equalizer::new();
         eq.push(crate::biquad::Biquad::peaking(48_000.0, 1_000.0, 1.0, 6.0));
-        let p = Pipeline::builder().stage(EqualizerStage::new(eq)).build().unwrap();
+        let p = Pipeline::builder()
+            .stage(EqualizerStage::new(eq))
+            .build()
+            .unwrap();
         let out = p.process(audio(&vec![1.0; 64])).await.unwrap();
         assert_eq!(out.len(), 1);
         assert_eq!(bytes_to_f32(out[0].data()).len(), 64);
@@ -445,7 +454,7 @@ mod tests {
             .stage(DelayStage::new(16, 3, 0.5, 0.5))
             .build()
             .unwrap();
-        let out = p.process(audio(&vec![0.2; 32])).await.unwrap();
+        let out = p.process(audio(&[0.2; 32])).await.unwrap();
         assert_eq!(out.len(), 1);
         assert_eq!(bytes_to_f32(out[0].data()).len(), 32);
     }

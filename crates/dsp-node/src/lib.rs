@@ -11,7 +11,9 @@
 use napi::bindgen_prelude::Float32Array;
 use napi_derive::napi;
 
-use kryx_dsp::effects::{self, DcBlocker as CoreDcBlocker, Delay as CoreDelay, Limiter as CoreLimiter};
+use kryx_dsp::effects::{
+    self, DcBlocker as CoreDcBlocker, Delay as CoreDelay, Limiter as CoreLimiter,
+};
 use kryx_dsp::{
     samples, Biquad as CoreBiquad, Equalizer as CoreEq, LinearResampler, SincResampler as CoreSinc,
 };
@@ -200,7 +202,9 @@ impl Equalizer {
     /// An empty equalizer (a pass-through until bands are added).
     #[napi(constructor)]
     pub fn new() -> Self {
-        Self { inner: CoreEq::new() }
+        Self {
+            inner: CoreEq::new(),
+        }
     }
 
     /// Number of bands.
@@ -212,31 +216,51 @@ impl Equalizer {
     /// Append a low-pass band.
     #[napi]
     pub fn add_low_pass(&mut self, sample_rate: f64, cutoff_hz: f64, q: f64) {
-        self.inner.push(CoreBiquad::low_pass(sample_rate as f32, cutoff_hz as f32, q as f32));
+        self.inner.push(CoreBiquad::low_pass(
+            sample_rate as f32,
+            cutoff_hz as f32,
+            q as f32,
+        ));
     }
 
     /// Append a high-pass band.
     #[napi]
     pub fn add_high_pass(&mut self, sample_rate: f64, cutoff_hz: f64, q: f64) {
-        self.inner.push(CoreBiquad::high_pass(sample_rate as f32, cutoff_hz as f32, q as f32));
+        self.inner.push(CoreBiquad::high_pass(
+            sample_rate as f32,
+            cutoff_hz as f32,
+            q as f32,
+        ));
     }
 
     /// Append a band-pass band.
     #[napi]
     pub fn add_band_pass(&mut self, sample_rate: f64, center_hz: f64, q: f64) {
-        self.inner.push(CoreBiquad::band_pass(sample_rate as f32, center_hz as f32, q as f32));
+        self.inner.push(CoreBiquad::band_pass(
+            sample_rate as f32,
+            center_hz as f32,
+            q as f32,
+        ));
     }
 
     /// Append a notch band.
     #[napi]
     pub fn add_notch(&mut self, sample_rate: f64, center_hz: f64, q: f64) {
-        self.inner.push(CoreBiquad::notch(sample_rate as f32, center_hz as f32, q as f32));
+        self.inner.push(CoreBiquad::notch(
+            sample_rate as f32,
+            center_hz as f32,
+            q as f32,
+        ));
     }
 
     /// Append an all-pass band.
     #[napi]
     pub fn add_all_pass(&mut self, sample_rate: f64, center_hz: f64, q: f64) {
-        self.inner.push(CoreBiquad::all_pass(sample_rate as f32, center_hz as f32, q as f32));
+        self.inner.push(CoreBiquad::all_pass(
+            sample_rate as f32,
+            center_hz as f32,
+            q as f32,
+        ));
     }
 
     /// Append a peaking band (`gainDb` boost/cut around `centerHz`).
@@ -345,6 +369,19 @@ impl SincResampler {
     #[napi]
     pub fn reset(&mut self) {
         self.inner.reset();
+    }
+
+    /// Whether this rate pair resolved to exact rational phases — the fast path,
+    /// with no phase interpolation. True for every standard rate pair.
+    #[napi(getter)]
+    pub fn is_exact(&self) -> bool {
+        self.inner.is_exact()
+    }
+
+    /// Output samples per input sample (`to / from`).
+    #[napi(getter)]
+    pub fn ratio(&self) -> f64 {
+        self.inner.ratio()
     }
 }
 

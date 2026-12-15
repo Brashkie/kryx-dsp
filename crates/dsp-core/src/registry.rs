@@ -112,10 +112,28 @@ mod tests {
             )
             .unwrap();
         assert_eq!(sinc.name(), "dsp.resample");
-        assert_eq!(reg.build("dsp.dcblock", &StageConfig::new()).unwrap().name(), "dsp.dcblock");
-        assert_eq!(reg.build("dsp.delay", &StageConfig::new()).unwrap().name(), "dsp.delay");
-        assert_eq!(reg.build("dsp.limiter", &StageConfig::new()).unwrap().name(), "dsp.limiter");
-        assert_eq!(reg.build("dsp.softclip", &StageConfig::new()).unwrap().name(), "dsp.softclip");
+        assert_eq!(
+            reg.build("dsp.dcblock", &StageConfig::new())
+                .unwrap()
+                .name(),
+            "dsp.dcblock"
+        );
+        assert_eq!(
+            reg.build("dsp.delay", &StageConfig::new()).unwrap().name(),
+            "dsp.delay"
+        );
+        assert_eq!(
+            reg.build("dsp.limiter", &StageConfig::new())
+                .unwrap()
+                .name(),
+            "dsp.limiter"
+        );
+        assert_eq!(
+            reg.build("dsp.softclip", &StageConfig::new())
+                .unwrap()
+                .name(),
+            "dsp.softclip"
+        );
     }
 
     #[test]
@@ -123,7 +141,13 @@ mod tests {
         let mut reg = StageRegistry::new();
         register_dsp(&mut reg);
         for kind in [
-            "low_pass", "high_pass", "band_pass", "notch", "peaking", "low_shelf", "high_shelf",
+            "low_pass",
+            "high_pass",
+            "band_pass",
+            "notch",
+            "peaking",
+            "low_shelf",
+            "high_shelf",
             "all_pass",
         ] {
             let cfg = StageConfig::new().set("kind", kind).set("gain_db", 3.0);
@@ -156,7 +180,12 @@ mod tests {
         register_dsp(&mut reg);
         let p = reg
             .build_pipeline(&[
-                ("dsp.filter", StageConfig::new().set("kind", "low_pass").set("cutoff", 2_000.0)),
+                (
+                    "dsp.filter",
+                    StageConfig::new()
+                        .set("kind", "low_pass")
+                        .set("cutoff", 2_000.0),
+                ),
                 ("dsp.gain", StageConfig::new().set("factor", 0.8)),
             ])
             .unwrap();

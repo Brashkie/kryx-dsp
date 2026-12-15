@@ -12,4 +12,4 @@ export { DcBlocker, Delay, Limiter } from './effects.js'
 export { native } from './native.js'
 
 /** Version of the `@kryxjs/dsp` package. */
-export const VERSION = '0.3.0'
+export const VERSION = '0.4.0'

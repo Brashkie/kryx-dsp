@@ -15,7 +15,11 @@ impl DcBlocker {
     /// A DC blocker with pole `r` (0.995 is a good default; closer to 1.0 passes
     /// lower frequencies).
     pub fn new(r: f32) -> Self {
-        Self { r, x1: 0.0, y1: 0.0 }
+        Self {
+            r,
+            x1: 0.0,
+            y1: 0.0,
+        }
     }
 
     /// Process one sample, advancing state.
@@ -165,8 +169,9 @@ mod tests {
         assert!(dc[dc.len() - 1].abs() < 1e-2);
 
         let mut b = DcBlocker::default();
-        let mut tone: Vec<f32> =
-            (0..4_000).map(|n| (2.0 * PI * 1_000.0 * n as f32 / 48_000.0).sin()).collect();
+        let mut tone: Vec<f32> = (0..4_000)
+            .map(|n| (2.0 * PI * 1_000.0 * n as f32 / 48_000.0).sin())
+            .collect();
         b.process(&mut tone);
         let peak = tone[1_000..].iter().fold(0.0f32, |m, s| m.max(s.abs()));
         assert!((peak - 1.0).abs() < 0.05, "tone peak {peak}");

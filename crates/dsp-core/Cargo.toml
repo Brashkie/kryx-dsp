@@ -18,6 +18,11 @@ async-trait = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "resample"
+harness = false
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "warn"

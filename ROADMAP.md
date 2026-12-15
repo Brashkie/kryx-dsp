@@ -19,11 +19,17 @@ need."
 
 ## H2 — Performance
 
-- SIMD-friendly inner loops (let the Rust auto-vectorizer work; measure before
-  hand-writing anything).
+- ✅ A benchmark suite (criterion) for the resampler, plus an accuracy harness
+  that reports SNR — no "faster than X" claims without reproducible benchmarks.
+  See [PERF.md](PERF.md).
+- ✅ SIMD-friendly inner loops (let the Rust auto-vectorizer work; measure before
+  hand-writing anything). Done in 0.4.0: independent accumulators plus exact
+  rational phases, 5–8× on the sinc resampler. Hand-written intrinsics, 
+  `target-cpu=native` and a Zig kernel were all measured and dropped — they
+  bought nothing once the table layout was fixed.
+- Criterion coverage for the filters and the equalizer (the resampler was the
+  measured hot spot, so it went first).
 - Zero-copy sample passing across N-API where it beats the current copy.
-- A benchmark suite (criterion) for the filters and the resampler, with numbers
-  in the README — no "faster than X" claims without reproducible benchmarks.
 
 ## H3 — Reach & effects
 

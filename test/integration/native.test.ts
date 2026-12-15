@@ -150,6 +150,21 @@ describe('@kryxjs/dsp native integration', () => {
     expect(peakOut).toBeCloseTo(1, 1)
   })
 
+  it('standard rate pairs take the exact-phase path', () => {
+    expect(new SincResampler(48_000, 44_100, 16).isExact).toBe(true)
+    expect(new SincResampler(44_100, 48_000, 16).isExact).toBe(true)
+    expect(new SincResampler(22_050, 48_000, 16).isExact).toBe(true)
+    // Not a whole number of hertz, so the ratio cannot reduce.
+    expect(new SincResampler(48_000.5, 44_100, 16).isExact).toBe(false)
+  })
+
+  it('sinc resampler reports its ratio and output count', () => {
+    const r = new SincResampler(48_000, 44_100, 16)
+    expect(r.ratio).toBeCloseTo(44_100 / 48_000, 6)
+    const out = r.process(new Float32Array(48_000))
+    expect(Math.abs(out.length - 44_100)).toBeLessThan(64)
+  })
+
   it('DC blocker removes a DC offset', () => {
     const out = new DcBlocker().process(new Float32Array(4_000).fill(1))
     expect(Math.abs(out[out.length - 1])).toBeLessThan(0.05)

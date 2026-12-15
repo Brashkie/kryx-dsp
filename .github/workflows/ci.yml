@@ -50,6 +50,12 @@ jobs:
       - name: Run tests (excluding NAPI bindings)
         run: cargo test --workspace --exclude dsp-node --verbose
 
+      - name: Resampler accuracy gate (SNR vs analytic tone)
+        run: cargo run --release -p kryx-dsp --example verify_resample
+
+      - name: Benchmarks compile
+        run: cargo bench -p kryx-dsp --no-run
+
   # ═══════════════════════════════════════════════════════════════════════════
   # TypeScript / Node tests
   # ═══════════════════════════════════════════════════════════════════════════

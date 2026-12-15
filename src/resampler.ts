@@ -1,7 +1,7 @@
 // Streaming sample-rate conversion. State carries across `process` calls, so a
 // stream can be resampled buffer by buffer with click-free seams.
 
-import { type NativeProcessor, native } from './native.js'
+import { type NativeProcessor, type NativeSinc, native } from './native.js'
 
 /**
  * Linear resampler — cheap and click-free, but not alias-free. For large
@@ -34,7 +34,7 @@ export class Resampler {
  * it attenuates content above the new Nyquist frequency.
  */
 export class SincResampler {
-  private readonly inner: NativeProcessor
+  private readonly inner: NativeSinc
 
   /**
    * A resampler from `fromHz` to `toHz`. `quality` is the number of sinc
@@ -52,5 +52,18 @@ export class SincResampler {
   /** Clear state (fresh stream); keeps the rate ratio and kernel. */
   reset(): void {
     this.inner.reset()
+  }
+
+  /**
+   * Whether this rate pair resolved to exact rational phases — the fast path,
+   * with no phase interpolation. True for every standard rate pair.
+   */
+  get isExact(): boolean {
+    return this.inner.isExact
+  }
+
+  /** Output samples per input sample (`toHz / fromHz`). */
+  get ratio(): number {
+    return this.inner.ratio
   }
 }

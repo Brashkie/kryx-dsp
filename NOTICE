@@ -19,6 +19,7 @@ Rust crates:
   - napi (MIT)
   - napi-derive (MIT)
   - tokio (MIT) — dev-dependency only
+  - criterion (MIT / Apache-2.0) — dev-dependency only (benchmarks)
 
 It also depends on @kryxjs/core (kc-core) within the Kryx ecosystem.
 

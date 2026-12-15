@@ -54,6 +54,7 @@ for (const frame of frames) {
 - `Resampler(fromHz, toHz)` — conversión de sample-rate lineal (barata) en streaming.
 - `SincResampler(fromHz, toHz, quality?)` — resampling de alta calidad
   **anti-alias** (sinc con ventana Kaiser); atenúa lo que está sobre el nuevo Nyquist.
+  Expone además `.isExact` y `.ratio`.
 - Efectos (con estado, `.process(samples)` / `.reset()`): `DcBlocker(r?)`,
   `Delay(maxSamples, delaySamples, feedback?, mix?)`, `Limiter(threshold?, release?)`.
 
@@ -112,8 +113,37 @@ npm run typecheck            # tsc --noEmit
 npm run lint                 # biome
 ```
 
+Benchmarks y verificación de exactitud:
+
+```
+cargo bench -p kryx-dsp --bench resample                      # tiempos (criterion)
+cargo run -q --release -p kryx-dsp --example verify_resample  # exactitud, SNR dB
+```
+
 Antes de commitear, formateá ambos lados: `npm run format:rust` (cargo fmt) y
 `npm run format` (biome).
+
+## Rendimiento
+
+Cuando la razón de sample-rates es racional — todos los pares estándar, incluido
+48 kHz ↔ 44.1 kHz — `SincResampler` reduce la razón y construye exactamente las
+fases que la salida visita (147 filas para 48k → 44.1k, no 512): la tabla cabe en
+caché, cada muestra de salida lee una fila en vez de dos, y no se interpola nada.
+Las razones que no se pueden reducir caen a una grilla interpolada de 512 filas;
+`.isExact` dice qué ruta tomó cada par.
+
+Un segundo de audio mono a 48 kHz, medido con la suite de criterion de arriba:
+
+| caso                  | tiempo   | × tiempo real |
+| --------------------- | -------- | ------------- |
+| sinc 48k → 44.1k, q16 | 0.708 ms | 1 410×        |
+| sinc 48k → 24k, q16   | 0.278 ms | 3 600×        |
+| sinc 44.1k → 48k, q32 | 1.465 ms | 680×          |
+
+Son 5–8× más rápido que `0.3.0` con la misma exactitud (96–103 dB de SNR contra
+un tono analítico), sin `unsafe`, sin intrínsecos y sin un segundo lenguaje: el
+core sigue con `#![forbid(unsafe_code)]`. En [PERF.md](./PERF.md) está el método,
+los números y lo que se midió y se descartó.
 
 ## Roadmap
 

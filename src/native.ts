@@ -52,9 +52,15 @@ export interface NativeResamplerCtor {
   new (fromHz: number, toHz: number): NativeProcessor
 }
 
+/** The `SincResampler` instance the native addon exports. */
+export interface NativeSinc extends NativeProcessor {
+  readonly isExact: boolean
+  readonly ratio: number
+}
+
 /** The `SincResampler` constructor the native addon exports. */
 export interface NativeSincCtor {
-  new (fromHz: number, toHz: number, quality?: number): NativeProcessor
+  new (fromHz: number, toHz: number, quality?: number): NativeSinc
 }
 
 /** The `DcBlocker` constructor. */

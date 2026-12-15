@@ -53,6 +53,7 @@ for (const frame of frames) {
 - `Resampler(fromHz, toHz)` — cheap streaming linear sample-rate conversion.
 - `SincResampler(fromHz, toHz, quality?)` — high-quality **anti-aliased**
   resampling (Kaiser-windowed sinc); attenuates content above the new Nyquist.
+  Also exposes `.isExact` and `.ratio`.
 - Effects (stateful, `.process(samples)` / `.reset()`): `DcBlocker(r?)`,
   `Delay(maxSamples, delaySamples, feedback?, mix?)`, `Limiter(threshold?, release?)`.
 
@@ -111,8 +112,37 @@ npm run typecheck            # tsc --noEmit
 npm run lint                 # biome
 ```
 
+Benchmarks and the accuracy harness:
+
+```
+cargo bench -p kryx-dsp --bench resample                      # criterion timings
+cargo run -q --release -p kryx-dsp --example verify_resample  # accuracy, SNR dB
+```
+
 Before committing, format both sides: `npm run format:rust` (cargo fmt) and
 `npm run format` (biome).
+
+## Performance
+
+For a rational rate ratio — every standard pair, 48 kHz ↔ 44.1 kHz included —
+`SincResampler` reduces the ratio and builds exactly the phases the output
+visits (147 rows for 48k → 44.1k, not 512), so the table is cache-resident,
+each output sample reads one row instead of two, and nothing is interpolated.
+Other ratios fall back to a 512-row interpolated grid; `.isExact` tells you
+which path a pair took.
+
+One second of 48 kHz mono, measured by the criterion suite above:
+
+| case                  | time     | × realtime |
+| --------------------- | -------- | ---------- |
+| sinc 48k → 44.1k, q16 | 0.708 ms | 1 410×     |
+| sinc 48k → 24k, q16   | 0.278 ms | 3 600×     |
+| sinc 44.1k → 48k, q32 | 1.465 ms | 680×       |
+
+That is 5–8× faster than `0.3.0` at identical accuracy (96–103 dB SNR against an
+analytic tone), with no `unsafe`, no intrinsics and no second language — the
+core still carries `#![forbid(unsafe_code)]`. [PERF.md](./PERF.md) has the
+method, the numbers, and the approaches that were measured and dropped.
 
 ## Roadmap
 

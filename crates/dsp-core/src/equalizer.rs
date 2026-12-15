@@ -54,7 +54,9 @@ mod tests {
     use std::f32::consts::PI;
 
     fn tone(sr: f32, hz: f32, n: usize) -> Vec<f32> {
-        (0..n).map(|i| (2.0 * PI * hz * i as f32 / sr).sin()).collect()
+        (0..n)
+            .map(|i| (2.0 * PI * hz * i as f32 / sr).sin())
+            .collect()
     }
 
     #[test]
