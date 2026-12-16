@@ -5,10 +5,16 @@
 
 /** Scale every sample by `factor` (linear gain). Returns a new buffer. */
 export declare function gain(input: Float32Array, factor: number): Float32Array
+/** Scale every sample by `factor`, writing into the caller's buffer. */
+export declare function gainInPlace(input: Float32Array, factor: number): void
 /** Mix `src` into `dst` sample-wise over the overlap. Returns a new buffer. */
 export declare function mix(dst: Float32Array, src: Float32Array): Float32Array
+/** Mix `src` into `dst` sample-wise, writing into the caller's `dst`. */
+export declare function mixInPlace(dst: Float32Array, src: Float32Array): void
 /** Clamp every sample to the normalized full-scale range `[-1.0, 1.0]`. */
 export declare function clamp(input: Float32Array): Float32Array
+/** Clamp every sample to `[-1.0, 1.0]`, writing into the caller's buffer. */
+export declare function clampInPlace(input: Float32Array): void
 /** Peak absolute amplitude across the buffer. */
 export declare function peak(input: Float32Array): number
 /** Root-mean-square level across the buffer. */
@@ -21,8 +27,12 @@ export declare function dbToLinear(db: number): number
 export declare function linearToDb(linear: number): number
 /** Apply a gain expressed in decibels to every sample. Returns a new buffer. */
 export declare function gainDb(input: Float32Array, db: number): Float32Array
+/** Apply a gain in decibels, writing into the caller's buffer. */
+export declare function gainDbInPlace(input: Float32Array, db: number): void
 /** Soft-clip (saturate) toward `±threshold`. Returns a new buffer. */
 export declare function softClip(input: Float32Array, threshold: number): Float32Array
+/** Soft clip, writing into the caller's buffer. */
+export declare function softClipInPlace(input: Float32Array, threshold: number): void
 /**
  * A second-order IIR (biquad) filter with persistent state across `process`
  * calls, so a stream can be filtered buffer by buffer.
@@ -46,6 +56,12 @@ export declare class Biquad {
   static allPass(sampleRate: number, centerHz: number, q: number): Biquad
   /** Filter a buffer, advancing the filter state. Returns a new buffer. */
   process(input: Float32Array): Float32Array
+  /**
+   * Process a buffer in place, advancing the state. Same result as
+   * [`process`], without copying the input or allocating an output buffer —
+   * the caller's buffer is written directly.
+   */
+  processInPlace(input: Float32Array): void
   /** Clear the filter state (as if starting a fresh stream). */
   reset(): void
 }
@@ -73,6 +89,12 @@ export declare class Equalizer {
   addHighShelf(sampleRate: number, cornerHz: number, q: number, gainDb: number): void
   /** Filter a buffer through every band in series. Returns a new buffer. */
   process(input: Float32Array): Float32Array
+  /**
+   * Process a buffer in place, advancing the state. Same result as
+   * [`process`], without copying the input or allocating an output buffer —
+   * the caller's buffer is written directly.
+   */
+  processInPlace(input: Float32Array): void
   /** Clear the state of every band. */
   reset(): void
 }
@@ -116,6 +138,12 @@ export declare class DcBlocker {
   constructor(r?: number | undefined | null)
   /** Process a buffer. Returns a new buffer. */
   process(input: Float32Array): Float32Array
+  /**
+   * Process a buffer in place, advancing the state. Same result as
+   * [`process`], without copying the input or allocating an output buffer —
+   * the caller's buffer is written directly.
+   */
+  processInPlace(input: Float32Array): void
   /** Clear state. */
   reset(): void
 }
@@ -128,6 +156,12 @@ export declare class Delay {
   constructor(maxDelaySamples: number, delaySamples: number, feedback: number, mix: number)
   /** Process a buffer. Returns a new buffer. */
   process(input: Float32Array): Float32Array
+  /**
+   * Process a buffer in place, advancing the state. Same result as
+   * [`process`], without copying the input or allocating an output buffer —
+   * the caller's buffer is written directly.
+   */
+  processInPlace(input: Float32Array): void
   /** Clear the delay line. */
   reset(): void
 }
@@ -137,6 +171,12 @@ export declare class Limiter {
   constructor(threshold: number, release: number)
   /** Process a buffer. Returns a new buffer. */
   process(input: Float32Array): Float32Array
+  /**
+   * Process a buffer in place, advancing the state. Same result as
+   * [`process`], without copying the input or allocating an output buffer —
+   * the caller's buffer is written directly.
+   */
+  processInPlace(input: Float32Array): void
   /** Clear state. */
   reset(): void
 }

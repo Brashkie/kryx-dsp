@@ -6,6 +6,7 @@ import * as addon from '../index.js'
 /** A biquad filter instance as exposed by the native addon. */
 export interface NativeBiquad {
   process(input: Float32Array): Float32Array
+  processInPlace(buf: Float32Array): void
   reset(): void
 }
 
@@ -33,6 +34,7 @@ export interface NativeEqualizer {
   addLowShelf(sampleRate: number, cornerHz: number, q: number, gainDb: number): void
   addHighShelf(sampleRate: number, cornerHz: number, q: number, gainDb: number): void
   process(input: Float32Array): Float32Array
+  processInPlace(buf: Float32Array): void
   reset(): void
 }
 
@@ -45,6 +47,11 @@ export interface NativeEqualizerCtor {
 export interface NativeProcessor {
   process(input: Float32Array): Float32Array
   reset(): void
+}
+
+/** A processor that can also write into the caller's buffer. */
+export interface NativeInPlaceProcessor extends NativeProcessor {
+  processInPlace(buf: Float32Array): void
 }
 
 /** The `Resampler` (linear) constructor the native addon exports. */
@@ -65,7 +72,7 @@ export interface NativeSincCtor {
 
 /** The `DcBlocker` constructor. */
 export interface NativeDcBlockerCtor {
-  new (r?: number): NativeProcessor
+  new (r?: number): NativeInPlaceProcessor
 }
 
 /** The `Delay` constructor. */
@@ -75,12 +82,12 @@ export interface NativeDelayCtor {
     delaySamples: number,
     feedback: number,
     mix: number,
-  ): NativeProcessor
+  ): NativeInPlaceProcessor
 }
 
 /** The `Limiter` constructor. */
 export interface NativeLimiterCtor {
-  new (threshold: number, release: number): NativeProcessor
+  new (threshold: number, release: number): NativeInPlaceProcessor
 }
 
 /** The full surface of the native addon. */
@@ -98,6 +105,11 @@ export interface NativeBindings {
   Biquad: NativeBiquadCtor
   Equalizer: NativeEqualizerCtor
   Resampler: NativeResamplerCtor
+  gainInPlace(buf: Float32Array, factor: number): void
+  gainDbInPlace(buf: Float32Array, db: number): void
+  clampInPlace(buf: Float32Array): void
+  mixInPlace(dst: Float32Array, src: Float32Array): void
+  softClipInPlace(buf: Float32Array, threshold: number): void
   SincResampler: NativeSincCtor
   DcBlocker: NativeDcBlockerCtor
   Delay: NativeDelayCtor

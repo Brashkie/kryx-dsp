@@ -67,6 +67,14 @@ export class Equalizer {
     return this.inner.process(input)
   }
 
+  /**
+   * Process `buf` in place, advancing the state. Same result as `process`,
+   * without copying the input or allocating an output buffer.
+   */
+  processInPlace(buf: Float32Array): void {
+    this.inner.processInPlace(buf)
+  }
+
   /** Clear the state of every band. */
   reset(): void {
     this.inner.reset()

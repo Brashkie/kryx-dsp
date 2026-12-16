@@ -22,29 +22,30 @@ fn bench(c: &mut Criterion) {
     let mut g = c.benchmark_group("resample");
     g.throughput(Throughput::Elements(n as u64));
 
+    // The resampler is built once, outside the timed closure: constructing it
+    // fills the polyphase table, which a streaming caller pays for once and not
+    // per buffer. Timing it per iteration would report setup as throughput.
     g.bench_function("sinc_48k_to_44k1_q16", |b| {
-        b.iter(|| {
-            let mut r = SincResampler::new(48_000.0, 44_100.0, 16);
-            r.process(&input)
-        })
+        let mut r = SincResampler::new(48_000.0, 44_100.0, 16);
+        b.iter(|| r.process(&input))
     });
     g.bench_function("sinc_48k_to_24k_q16", |b| {
-        b.iter(|| {
-            let mut r = SincResampler::new(48_000.0, 24_000.0, 16);
-            r.process(&input)
-        })
+        let mut r = SincResampler::new(48_000.0, 24_000.0, 16);
+        b.iter(|| r.process(&input))
     });
     g.bench_function("sinc_44k1_to_48k_q32", |b| {
-        b.iter(|| {
-            let mut r = SincResampler::new(44_100.0, 48_000.0, 32);
-            r.process(&input)
-        })
+        let mut r = SincResampler::new(44_100.0, 48_000.0, 32);
+        b.iter(|| r.process(&input))
     });
     g.bench_function("linear_48k_to_44k1", |b| {
-        b.iter(|| {
-            let mut r = LinearResampler::new(48_000.0, 44_100.0);
-            r.process(&input)
-        })
+        let mut r = LinearResampler::new(48_000.0, 44_100.0);
+        b.iter(|| r.process(&input))
+    });
+
+    // Construction on its own, so the one-time cost is visible rather than
+    // hidden inside the throughput numbers.
+    g.bench_function("sinc_build_table_q16", |b| {
+        b.iter(|| SincResampler::new(48_000.0, 44_100.0, 16))
     });
     g.finish();
 }

@@ -4,7 +4,22 @@
 // biquad filter, backed by a pure-Rust core through N-API. The Stage / Pipeline
 // integration lives in the Rust core for composing pipelines natively.
 
-export { gain, mix, clamp, peak, rms, dbToLinear, linearToDb, gainDb, softClip } from './samples.js'
+export {
+  gain,
+  gainInPlace,
+  mix,
+  mixInPlace,
+  clamp,
+  clampInPlace,
+  peak,
+  rms,
+  dbToLinear,
+  linearToDb,
+  gainDb,
+  gainDbInPlace,
+  softClip,
+  softClipInPlace,
+} from './samples.js'
 export { Biquad } from './biquad.js'
 export { Equalizer } from './equalizer.js'
 export { Resampler, SincResampler } from './resampler.js'
@@ -12,4 +27,4 @@ export { DcBlocker, Delay, Limiter } from './effects.js'
 export { native } from './native.js'
 
 /** Version of the `@kryxjs/dsp` package. */
-export const VERSION = '0.5.0'
+export const VERSION = '0.6.0'

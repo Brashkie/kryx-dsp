@@ -1,7 +1,7 @@
 {
   "name": "@kryxjs/dsp",
-  "version": "0.5.0",
-  "description": "Audio DSP processing for the Kryx multimedia ecosystem — sample math, biquad filters, resampling, effects (ESM + CJS + TypeScript)",
+  "version": "0.6.0",
+  "description": "Audio DSP processing for the Kryx multimedia ecosystem \u2014 sample math, biquad filters, resampling, effects (ESM + CJS + TypeScript)",
   "type": "commonjs",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -40,7 +40,9 @@
     "format:rust": "cargo fmt --all",
     "clippy": "cargo clippy --workspace --exclude dsp-node --all-targets -- -D warnings",
     "clean": "node -e \"const fs=require('fs');['dist','target','index.js','index.d.ts','npm'].forEach(p=>fs.rmSync(p,{recursive:true,force:true}));fs.readdirSync('.').filter(f=>f.endsWith('.node')).forEach(f=>fs.rmSync(f,{force:true}));console.log('cleaned')\"",
-    "version": "node scripts/sync-versions.js && napi version"
+    "version": "node scripts/sync-versions.js && napi version",
+    "bench:native": "node bench/native.cjs",
+    "bench:rust": "cargo bench -p kryx-dsp"
   },
   "files": [
     "dist/",
@@ -94,13 +96,13 @@
     }
   },
   "optionalDependencies": {
-    "@kryxjs/dsp-win32-x64-msvc": "0.5.0",
-    "@kryxjs/dsp-win32-arm64-msvc": "0.5.0",
-    "@kryxjs/dsp-darwin-x64": "0.5.0",
-    "@kryxjs/dsp-darwin-arm64": "0.5.0",
-    "@kryxjs/dsp-linux-x64-gnu": "0.5.0",
-    "@kryxjs/dsp-linux-x64-musl": "0.5.0",
-    "@kryxjs/dsp-linux-arm64-gnu": "0.5.0"
+    "@kryxjs/dsp-win32-x64-msvc": "0.6.0",
+    "@kryxjs/dsp-win32-arm64-msvc": "0.6.0",
+    "@kryxjs/dsp-darwin-x64": "0.6.0",
+    "@kryxjs/dsp-darwin-arm64": "0.6.0",
+    "@kryxjs/dsp-linux-x64-gnu": "0.6.0",
+    "@kryxjs/dsp-linux-x64-musl": "0.6.0",
+    "@kryxjs/dsp-linux-arm64-gnu": "0.6.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",

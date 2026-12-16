@@ -2,6 +2,8 @@
 //! and a stateless soft-clip. Pure math, no Kryx types; [`crate::stages`] wraps
 //! them as pipeline stages.
 
+use crate::flush_denormal;
+
 /// A DC blocker: a one-pole high-pass that removes the DC offset (0 Hz) while
 /// passing everything else, via `y[n] = x[n] - x[n-1] + R * y[n-1]`.
 #[derive(Debug, Clone)]
@@ -36,6 +38,15 @@ impl DcBlocker {
         for x in buf {
             *x = self.process_sample(*x);
         }
+        self.flush_state();
+    }
+
+    /// Snap the state to zero once it has decayed into the denormal range.
+    /// Once per buffer, not per sample: see [`Biquad::flush_state`] for why.
+    #[inline]
+    fn flush_state(&mut self) {
+        self.x1 = flush_denormal(self.x1);
+        self.y1 = flush_denormal(self.y1);
     }
 
     /// Clear state.
@@ -139,6 +150,14 @@ impl Limiter {
         for x in buf {
             *x = self.process_sample(*x);
         }
+        self.flush_state();
+    }
+
+    /// Snap the envelope to zero once it has decayed into the denormal range.
+    /// Once per buffer, not per sample: see [`Biquad::flush_state`] for why.
+    #[inline]
+    fn flush_state(&mut self) {
+        self.env = flush_denormal(self.env);
     }
 
     /// Clear state.

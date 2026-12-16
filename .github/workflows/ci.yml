@@ -92,6 +92,9 @@ jobs:
       - name: Vitest
         run: npm run test:vitest
 
+      - name: Boundary benchmark runs
+        run: node bench/native.cjs --smoke
+
   # ═══════════════════════════════════════════════════════════════════════════
   # Build native binaries for all 7 platforms
   # ═══════════════════════════════════════════════════════════════════════════

@@ -86,6 +86,11 @@ fn process_skewed_pair(a: &mut Biquad, b: &mut Biquad, buf: &mut [f32]) {
         carry = ahead;
     }
     buf[n - 1] = b.process_sample(carry);
+
+    // The pair drives `process_sample` directly, so it owes the same
+    // once-per-buffer denormal flush that `Biquad::process` performs.
+    a.flush_state();
+    b.flush_state();
 }
 
 #[cfg(test)]

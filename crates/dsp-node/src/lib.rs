@@ -26,6 +26,12 @@ pub fn gain(input: Float32Array, factor: f64) -> Float32Array {
     Float32Array::new(v)
 }
 
+/// Scale every sample by `factor`, writing into the caller's buffer.
+#[napi(js_name = "gainInPlace")]
+pub fn gain_in_place(mut input: Float32Array, factor: f64) {
+    samples::gain(input.as_mut(), factor as f32);
+}
+
 /// Mix `src` into `dst` sample-wise over the overlap. Returns a new buffer.
 #[napi]
 pub fn mix(dst: Float32Array, src: Float32Array) -> Float32Array {
@@ -34,12 +40,26 @@ pub fn mix(dst: Float32Array, src: Float32Array) -> Float32Array {
     Float32Array::new(v)
 }
 
+/// Mix `src` into `dst` sample-wise, writing into the caller's `dst`.
+#[napi(js_name = "mixInPlace")]
+pub fn mix_in_place(mut dst: Float32Array, src: Float32Array) {
+    // `src` is only read, so one buffer is borrowed mutably and the other not.
+    let source = src.as_ref().to_vec();
+    samples::mix_into(dst.as_mut(), &source);
+}
+
 /// Clamp every sample to the normalized full-scale range `[-1.0, 1.0]`.
 #[napi]
 pub fn clamp(input: Float32Array) -> Float32Array {
     let mut v = input.as_ref().to_vec();
     samples::clamp(&mut v);
     Float32Array::new(v)
+}
+
+/// Clamp every sample to `[-1.0, 1.0]`, writing into the caller's buffer.
+#[napi(js_name = "clampInPlace")]
+pub fn clamp_in_place(mut input: Float32Array) {
+    samples::clamp(input.as_mut());
 }
 
 /// Peak absolute amplitude across the buffer.
@@ -80,12 +100,24 @@ pub fn gain_db(input: Float32Array, db: f64) -> Float32Array {
     Float32Array::new(v)
 }
 
+/// Apply a gain in decibels, writing into the caller's buffer.
+#[napi(js_name = "gainDbInPlace")]
+pub fn gain_db_in_place(mut input: Float32Array, db: f64) {
+    samples::gain_db(input.as_mut(), db as f32);
+}
+
 /// Soft-clip (saturate) toward `±threshold`. Returns a new buffer.
 #[napi]
 pub fn soft_clip(input: Float32Array, threshold: f64) -> Float32Array {
     let mut v = input.as_ref().to_vec();
     effects::soft_clip(&mut v, threshold as f32);
     Float32Array::new(v)
+}
+
+/// Soft clip, writing into the caller's buffer.
+#[napi(js_name = "softClipInPlace")]
+pub fn soft_clip_in_place(mut input: Float32Array, threshold: f64) {
+    effects::soft_clip(input.as_mut(), threshold as f32);
 }
 
 /// A second-order IIR (biquad) filter with persistent state across `process`
@@ -182,6 +214,14 @@ impl Biquad {
         let mut v = input.as_ref().to_vec();
         self.inner.process(&mut v);
         Float32Array::new(v)
+    }
+
+    /// Process a buffer in place, advancing the state. Same result as
+    /// [`process`], without copying the input or allocating an output buffer —
+    /// the caller's buffer is written directly.
+    #[napi(js_name = "processInPlace")]
+    pub fn process_in_place(&mut self, mut input: Float32Array) {
+        self.inner.process(input.as_mut());
     }
 
     /// Clear the filter state (as if starting a fresh stream).
@@ -304,6 +344,14 @@ impl Equalizer {
         Float32Array::new(v)
     }
 
+    /// Process a buffer in place, advancing the state. Same result as
+    /// [`process`], without copying the input or allocating an output buffer —
+    /// the caller's buffer is written directly.
+    #[napi(js_name = "processInPlace")]
+    pub fn process_in_place(&mut self, mut input: Float32Array) {
+        self.inner.process(input.as_mut());
+    }
+
     /// Clear the state of every band.
     #[napi]
     pub fn reset(&mut self) {
@@ -409,6 +457,14 @@ impl DcBlocker {
         Float32Array::new(v)
     }
 
+    /// Process a buffer in place, advancing the state. Same result as
+    /// [`process`], without copying the input or allocating an output buffer —
+    /// the caller's buffer is written directly.
+    #[napi(js_name = "processInPlace")]
+    pub fn process_in_place(&mut self, mut input: Float32Array) {
+        self.inner.process(input.as_mut());
+    }
+
     /// Clear state.
     #[napi]
     pub fn reset(&mut self) {
@@ -446,6 +502,14 @@ impl Delay {
         Float32Array::new(v)
     }
 
+    /// Process a buffer in place, advancing the state. Same result as
+    /// [`process`], without copying the input or allocating an output buffer —
+    /// the caller's buffer is written directly.
+    #[napi(js_name = "processInPlace")]
+    pub fn process_in_place(&mut self, mut input: Float32Array) {
+        self.inner.process(input.as_mut());
+    }
+
     /// Clear the delay line.
     #[napi]
     pub fn reset(&mut self) {
@@ -475,6 +539,14 @@ impl Limiter {
         let mut v = input.as_ref().to_vec();
         self.inner.process(&mut v);
         Float32Array::new(v)
+    }
+
+    /// Process a buffer in place, advancing the state. Same result as
+    /// [`process`], without copying the input or allocating an output buffer —
+    /// the caller's buffer is written directly.
+    #[napi(js_name = "processInPlace")]
+    pub fn process_in_place(&mut self, mut input: Float32Array) {
+        self.inner.process(input.as_mut());
     }
 
     /// Clear state.

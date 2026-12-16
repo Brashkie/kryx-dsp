@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.6.0] — 2026-12-15
+
+The JS↔native boundary (ROADMAP H2) and a denormal performance cliff found while
+measuring it. In-place calls are up to **30×** faster than the copying ones, and
+the recursive filters no longer cost **13–20×** more after a stretch of silence.
+Method and numbers in [PERF.md](PERF.md).
+
+### Added
+- In-place variants that write into the caller's `Float32Array` instead of
+  copying the input and allocating a result: `gainInPlace`, `gainDbInPlace`,
+  `clampInPlace`, `mixInPlace`, `softClipInPlace`, and `processInPlace` on
+  `Biquad`, `Equalizer`, `DcBlocker`, `Delay` and `Limiter`. The returning forms
+  are unchanged and remain the safe default; the in-place ones are for audio
+  callbacks and per-block hot paths. On a 48 000-sample buffer: `gain` 126 µs →
+  **4.4 µs**, `clamp` 140 µs → **4.7 µs**, `mix` 135 µs → **10.3 µs**,
+  `softClip` 188 µs → **58 µs**, `DcBlocker` 224 µs → **94 µs**, `Biquad`
+  307 µs → **180 µs**.
+- `bench/native.cjs` — a dependency-free Node harness for the boundary, which
+  the criterion suites cannot see. `npm run bench:native`; `--smoke` runs one
+  short pass and is wired into CI.
+- `npm run bench:rust`, and a benchmark for building the resampler's polyphase
+  table so the one-time cost is visible on its own.
+
+### Fixed
+- **Denormal cliff in the recursive processors.** Fed silence, a recursive
+  filter's state decays geometrically until it reaches the denormal range, where
+  arithmetic leaves the fast path for microcode. Measured per 4 096-sample
+  block after silence: `Biquad` 15.9× slower, `DcBlocker` 20.1×, `Limiter`
+  13.5× — and it persists for as long as the stream stays quiet, which in a
+  real-time callback is the difference between meeting the deadline and dropping
+  out. The state is now snapped to zero once per buffer, which costs nothing
+  measurable (a per-sample check measured 1.7–2.2× and was rejected) and bounds
+  the damage to the single buffer in which the state crosses the boundary. All
+  three now measure 1.0× after silence.
+
+### Changed
+- The resampler benchmark constructed the resampler inside the timed closure, so
+  the one-time polyphase table build was reported as throughput. Construction is
+  now outside the loop and timed separately. The 0.4.0 speedup ratios stand (both
+  sides were measured on identical code), but the corrected per-buffer figures
+  are lower: 48k→44.1k q16 **532 µs** per buffer plus **208 µs** once.
+
 ## [0.5.0] — 2026-12-15
 
 Filters, effects and sample math (ROADMAP H2), measured the same way the

@@ -58,6 +58,14 @@ export class Biquad {
     return this.inner.process(input)
   }
 
+  /**
+   * Process `buf` in place, advancing the state. Same result as `process`,
+   * without copying the input or allocating an output buffer.
+   */
+  processInPlace(buf: Float32Array): void {
+    this.inner.processInPlace(buf)
+  }
+
   /** Clear the filter state (as if starting a fresh stream). */
   reset(): void {
     this.inner.reset()

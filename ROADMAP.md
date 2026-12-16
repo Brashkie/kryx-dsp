@@ -34,7 +34,11 @@ need."
   overlap), `rms` 3.9× and `peak` 1.8× (independent accumulators). A two-sample
   unrolled biquad and hand-forced lanes in `soft_clip` were measured at 0% and
   dropped.
-- Zero-copy sample passing across N-API where it beats the current copy.
+- ✅ Zero-copy sample passing across N-API. Done in 0.6.0: every operation the
+  core already performs in place got an in-place binding, up to 30× faster than
+  the copying form on a one-second buffer. The returning forms stay as the safe
+  default. Measuring this also turned up a denormal cliff in the recursive
+  processors (13–20× slower after silence), now fixed.
 
 ## H3 — Reach & effects
 

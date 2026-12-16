@@ -227,7 +227,7 @@ dependencies = [
 
 [[package]]
 name = "dsp-node"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "kryx-dsp",
  "napi",
@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "kryx-dsp"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "async-trait",
  "criterion",

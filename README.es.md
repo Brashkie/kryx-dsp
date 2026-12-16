@@ -58,6 +58,15 @@ for (const frame of frames) {
 - Efectos (con estado, `.process(samples)` / `.reset()`): `DcBlocker(r?)`,
   `Delay(maxSamples, delaySamples, feedback?, mix?)`, `Limiter(threshold?, release?)`.
 
+Cada operación sobre buffers tiene además una forma **in-place** —
+`gainInPlace`, `clampInPlace`, `mixInPlace`, `softClipInPlace`, `gainDbInPlace`
+y `processInPlace` en `Biquad`, `Equalizer`, `DcBlocker`, `Delay` y `Limiter`—
+que escribe sobre el buffer que le pasás en vez de copiar la entrada y asignar
+un resultado. En un buffer de un segundo, `gain` cuesta 126 µs y `gainInPlace`
+4.4 µs, porque casi todo lo primero es mover bytes. Usá la forma in-place en un
+callback de audio o en cualquier ruta caliente por bloque; usá la que devuelve
+buffer cuando la entrada tiene que sobrevivir a la llamada.
+
 Todos los buffers son `Float32Array`. Las llamadas JS↔nativo son gruesas (buffer
 entero por vez) para que el costo del cruce nunca supere el trabajo hecho.
 
@@ -116,7 +125,8 @@ npm run lint                 # biome
 Benchmarks y verificación de exactitud:
 
 ```
-cargo bench -p kryx-dsp --bench resample                      # tiempos (criterion)
+npm run bench:rust                                            # tiempos (criterion)
+npm run bench:native                                          # cruce JS<->nativo
 cargo run -q --release -p kryx-dsp --example verify_resample  # exactitud, SNR dB
 ```
 
@@ -132,13 +142,16 @@ caché, cada muestra de salida lee una fila en vez de dos, y no se interpola nad
 Las razones que no se pueden reducir caen a una grilla interpolada de 512 filas;
 `.isExact` dice qué ruta tomó cada par.
 
-Un segundo de audio mono a 48 kHz, medido con las suites de criterion de arriba:
+Un segundo de audio mono a 48 kHz. Son tiempos absolutos de una máquina y en la
+tuya van a dar distinto — corré `npm run bench:rust` para los propios. Lo que sí
+se traslada entre máquinas son las razones de abajo, cada una medida entre dos
+builds en la misma sesión:
 
 | caso                  | tiempo    | × tiempo real |
 | --------------------- | --------- | ------------- |
-| sinc 48k → 44.1k, q16 | 0.708 ms  | 1 410×        |
-| sinc 48k → 24k, q16   | 0.278 ms  | 3 600×        |
-| sinc 44.1k → 48k, q32 | 1.465 ms  | 680×          |
+| sinc 48k → 44.1k, q16 | 532 µs    | 1 880×        |
+| sinc 48k → 24k, q16   | 269 µs    | 3 700×        |
+| sinc 44.1k → 48k, q32 | 1 002 µs  | 1 000×        |
 | equalizer, 8 bandas   | 657 µs    | 1 520×        |
 | biquad, una banda     | 189 µs    | 5 300×        |
 | soft clip             | 68 µs     | 14 700×       |
@@ -151,9 +164,23 @@ para que las recurrencias seriales se solapen, lo que reordena el trabajo y no l
 aritmética. `soft_clip` es 8.9× más rápido, con 1.5 ULP de f32 respecto de
 `f32::tanh`.
 
+Llamar desde JavaScript costaba más que el DSP mismo: el 93% de una llamada a
+`gain` era copiar bytes. Las formas in-place bajan ese sobrecosto a cerca de un
+microsegundo, así que desde JS ahora se paga casi el costo del lado Rust. Los
+filtros recursivos tampoco se vuelven 13–20× más lentos tras un tramo de
+silencio, que es lo que pasa cuando el estado decae al rango denormal.
+
 Todo sin `unsafe`, sin intrínsecos y sin un segundo lenguaje: el core sigue con
-`#![forbid(unsafe_code)]`. En [PERF.md](./PERF.md) está el método, los números y
-lo que se midió y se descartó por no ganar nada.
+`#![forbid(unsafe_code)]`. Y es una decisión medida, no una preferencia: estos
+mismos kernels se transcribieron a C y a Zig y se corrieron lado a lado, en
+builds portables y nativos, exigiendo checksums idénticos bit a bit entre todas
+las implementaciones. Ningún otro lenguaje se ganó el lugar. Lo mejor que logró
+otro fue un 14% en una sola operación que ya corre a 15 000× tiempo real, y Rust
+ganó los otros dos kernels de punta a punta.
+
+En [PERF.md](./PERF.md) está el método, los números, lo que se midió y se
+descartó por no ganar nada, y una nota sobre qué conclusiones se midieron en
+hardware que resultó no ser confiable para esa pregunta.
 
 ## Roadmap
 

@@ -9,11 +9,25 @@ const h = vi.hoisted(() => ({
   clamp: vi.fn(),
   peak: vi.fn(),
   rms: vi.fn(),
+  gainInPlace: vi.fn(),
+  mixInPlace: vi.fn(),
+  clampInPlace: vi.fn(),
+  softClipInPlace: vi.fn(),
 }))
 
 vi.mock('../../index.js', () => h)
 
-import { clamp, gain, mix, peak, rms } from '../../src/samples.js'
+import {
+  clamp,
+  clampInPlace,
+  gain,
+  gainInPlace,
+  mix,
+  mixInPlace,
+  peak,
+  rms,
+  softClipInPlace,
+} from '../../src/samples.js'
 
 describe('samples SDK delegates to native', () => {
   beforeEach(() => {
@@ -51,5 +65,28 @@ describe('samples SDK delegates to native', () => {
     const input = new Float32Array([0.9, -0.1])
     expect(peak(input)).toBe(0.9)
     expect(rms(input)).toBe(0.5)
+  })
+})
+
+describe('in-place variants delegate and return nothing', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('forwards the caller buffer untouched by the wrapper', () => {
+    const buf = new Float32Array([1, 2, 3])
+    const src = new Float32Array([4, 5, 6])
+
+    expect(gainInPlace(buf, 0.5)).toBeUndefined()
+    expect(h.gainInPlace).toHaveBeenCalledWith(buf, 0.5)
+
+    clampInPlace(buf)
+    expect(h.clampInPlace).toHaveBeenCalledWith(buf)
+
+    mixInPlace(buf, src)
+    expect(h.mixInPlace).toHaveBeenCalledWith(buf, src)
+
+    softClipInPlace(buf, 0.8)
+    expect(h.softClipInPlace).toHaveBeenCalledWith(buf, 0.8)
   })
 })

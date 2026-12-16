@@ -15,11 +15,13 @@ import {
   dbToLinear,
   gain,
   gainDb,
+  gainInPlace,
   linearToDb,
   mix,
   peak,
   rms,
   softClip,
+  softClipInPlace,
 } from '../../src/index.js'
 
 /** Peak of a filtered sine tail — steady-state amplitude at `hz`. */
@@ -163,6 +165,48 @@ describe('@kryxjs/dsp native integration', () => {
     expect(r.ratio).toBeCloseTo(44_100 / 48_000, 6)
     const out = r.process(new Float32Array(48_000))
     expect(Math.abs(out.length - 44_100)).toBeLessThan(64)
+  })
+
+  it('in-place calls match the copying ones, sample for sample', () => {
+    const sig = new Float32Array(2_048).map(
+      (_, n) => Math.sin((2 * Math.PI * 997 * n) / 48_000) * 0.6,
+    )
+
+    // Stateless sample math.
+    const viaGain = gain(sig, 0.25)
+    const inPlaceGain = Float32Array.from(sig)
+    gainInPlace(inPlaceGain, 0.25)
+    expect(Array.from(inPlaceGain)).toEqual(Array.from(viaGain))
+
+    const viaClip = softClip(sig, 0.4)
+    const inPlaceClip = Float32Array.from(sig)
+    softClipInPlace(inPlaceClip, 0.4)
+    expect(Array.from(inPlaceClip)).toEqual(Array.from(viaClip))
+
+    // A stateful filter, fed the same signal from the same starting state.
+    const copying = Biquad.lowPass(48_000, 1_000, Math.SQRT1_2)
+    const inPlace = Biquad.lowPass(48_000, 1_000, Math.SQRT1_2)
+    const viaFilter = copying.process(sig)
+    const buf = Float32Array.from(sig)
+    inPlace.processInPlace(buf)
+    expect(Array.from(buf)).toEqual(Array.from(viaFilter))
+  })
+
+  it('state returns to a clean zero after silence, not a denormal', () => {
+    // A recursive filter fed silence decays forever; left alone the state lands
+    // in the denormal range, where every later block costs an order of
+    // magnitude more. The state must be snapped to zero instead, which shows up
+    // as an exactly silent output.
+    const f = Biquad.lowPass(48_000, 1_000, Math.SQRT1_2)
+    const tone = new Float32Array(1_024).map((_, n) => Math.sin((2 * Math.PI * 440 * n) / 48_000))
+    f.processInPlace(Float32Array.from(tone))
+
+    const silence = new Float32Array(1_024)
+    for (let k = 0; k < 200; k++) {
+      silence.fill(0)
+      f.processInPlace(silence)
+    }
+    expect(Array.from(silence).every((v) => v === 0)).toBe(true)
   })
 
   it('DC blocker removes a DC offset', () => {

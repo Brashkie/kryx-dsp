@@ -310,18 +310,23 @@ if (!nativeBinding) {
   throw new Error(`Failed to load native binding`)
 }
 
-const { gain, mix, clamp, peak, rms, coreVersion, dbToLinear, linearToDb, gainDb, softClip, Biquad, Equalizer, Resampler, SincResampler, DcBlocker, Delay, Limiter } = nativeBinding
+const { gain, gainInPlace, mix, mixInPlace, clamp, clampInPlace, peak, rms, coreVersion, dbToLinear, linearToDb, gainDb, gainDbInPlace, softClip, softClipInPlace, Biquad, Equalizer, Resampler, SincResampler, DcBlocker, Delay, Limiter } = nativeBinding
 
 module.exports.gain = gain
+module.exports.gainInPlace = gainInPlace
 module.exports.mix = mix
+module.exports.mixInPlace = mixInPlace
 module.exports.clamp = clamp
+module.exports.clampInPlace = clampInPlace
 module.exports.peak = peak
 module.exports.rms = rms
 module.exports.coreVersion = coreVersion
 module.exports.dbToLinear = dbToLinear
 module.exports.linearToDb = linearToDb
 module.exports.gainDb = gainDb
+module.exports.gainDbInPlace = gainDbInPlace
 module.exports.softClip = softClip
+module.exports.softClipInPlace = softClipInPlace
 module.exports.Biquad = Biquad
 module.exports.Equalizer = Equalizer
 module.exports.Resampler = Resampler
