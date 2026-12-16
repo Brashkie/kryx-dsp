@@ -3,7 +3,7 @@
 //! means 1000x realtime.
 
 use criterion::{criterion_group, criterion_main, Criterion, Throughput};
-use kryx_dsp::{effects, samples, Biquad, Equalizer};
+use kryx_dsp::{effects, samples, Biquad, Compressor, Equalizer, Gate};
 
 const SR: f32 = 48_000.0;
 const N: usize = 48_000;
@@ -84,6 +84,30 @@ fn bench(c: &mut Criterion) {
         b.iter(|| {
             buf.copy_from_slice(&input);
             effects::soft_clip(&mut buf, 0.8);
+        })
+    });
+    g.bench_function("compressor", |b| {
+        let mut f = Compressor::new(SR, 0.5, 4.0, 5.0, 100.0);
+        let mut buf = input.clone();
+        b.iter(|| {
+            buf.copy_from_slice(&input);
+            f.process(&mut buf);
+        })
+    });
+    g.bench_function("compressor_soft_knee", |b| {
+        let mut f = Compressor::new(SR, 0.5, 4.0, 5.0, 100.0).with_knee_db(12.0);
+        let mut buf = input.clone();
+        b.iter(|| {
+            buf.copy_from_slice(&input);
+            f.process(&mut buf);
+        })
+    });
+    g.bench_function("gate", |b| {
+        let mut f = Gate::new(SR, 0.05, 1.0, 20.0, 100.0);
+        let mut buf = input.clone();
+        b.iter(|| {
+            buf.copy_from_slice(&input);
+            f.process(&mut buf);
         })
     });
     g.bench_function("delay", |b| {

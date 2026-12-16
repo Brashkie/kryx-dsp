@@ -56,11 +56,15 @@ for (const frame of frames) {
   **anti-alias** (sinc con ventana Kaiser); atenúa lo que está sobre el nuevo Nyquist.
   Expone además `.isExact` y `.ratio`.
 - Efectos (con estado, `.process(samples)` / `.reset()`): `DcBlocker(r?)`,
-  `Delay(maxSamples, delaySamples, feedback?, mix?)`, `Limiter(threshold?, release?)`.
+  `Delay(maxSamples, delaySamples, feedback?, mix?)`, `Limiter(threshold?, release?)`,
+  `Compressor(sampleRate, threshold, ratio, attackMs, releaseMs, kneeDb?, makeup?)`
+  con `.gainReductionDb`, y `Gate(sampleRate, threshold, attackMs, holdMs, releaseMs)`
+  con `.gain`.
 
 Cada operación sobre buffers tiene además una forma **in-place** —
 `gainInPlace`, `clampInPlace`, `mixInPlace`, `softClipInPlace`, `gainDbInPlace`
-y `processInPlace` en `Biquad`, `Equalizer`, `DcBlocker`, `Delay` y `Limiter`—
+y `processInPlace` en `Biquad`, `Equalizer`, `DcBlocker`, `Delay`, `Limiter`,
+`Compressor` y `Gate`—
 que escribe sobre el buffer que le pasás en vez de copiar la entrada y asignar
 un resultado. En un buffer de un segundo, `gain` cuesta 126 µs y `gainInPlace`
 4.4 µs, porque casi todo lo primero es mover bytes. Usá la forma in-place en un
@@ -133,6 +137,22 @@ cargo run -q --release -p kryx-dsp --example verify_resample  # exactitud, SNR d
 Antes de commitear, formateá ambos lados: `npm run format:rust` (cargo fmt) y
 `npm run format` (biome).
 
+### Resamplear sin asignar memoria
+
+Un callback de audio en tiempo real no puede ir al asignador. Todo lo demás de
+este paquete ya puede trabajar in-place; el resampler no podía, porque su salida
+cambia de largo. `processInto` lo cierra:
+
+```ts
+const r = new SincResampler(48_000, 44_100, 16)
+const out = new Float32Array(r.maxOutputLen(blockSize))   // una sola vez
+// ...dentro del callback:
+const produced = r.processInto(block, out)                // sin asignar
+```
+
+Si `out` es más chico que `maxOutputLen` lanza error en vez de tirar audio en
+silencio, y la llamada rechazada no consume nada.
+
 ## Rendimiento
 
 Cuando la razón de sample-rates es racional — todos los pares estándar, incluido
@@ -155,6 +175,8 @@ builds en la misma sesión:
 | equalizer, 8 bandas   | 657 µs    | 1 520×        |
 | biquad, una banda     | 189 µs    | 5 300×        |
 | soft clip             | 68 µs     | 14 700×       |
+| compressor            | 619 µs    | 1 600×        |
+| gate                  | 231 µs    | 4 300×        |
 | peak / rms            | 13 / 8 µs | 75 000×+      |
 
 El resampler es 5–8× más rápido que `0.3.0` con la misma exactitud (96–103 dB de

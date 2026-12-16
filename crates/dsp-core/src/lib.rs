@@ -70,13 +70,13 @@ pub mod samples;
 pub mod stages;
 
 pub use biquad::Biquad;
-pub use effects::{DcBlocker, Delay, Limiter};
+pub use effects::{Compressor, DcBlocker, Delay, Gate, Limiter};
 pub use equalizer::Equalizer;
 pub use registry::register_dsp;
 pub use resample::{LinearResampler, SincResampler};
 pub use stages::{
-    BiquadStage, DcBlockerStage, DelayStage, EqualizerStage, GainStage, LimiterStage,
-    ResampleStage, SoftClipStage,
+    BiquadStage, CompressorStage, DcBlockerStage, DelayStage, EqualizerStage, GainStage, GateStage,
+    LimiterStage, ResampleStage, SoftClipStage,
 };
 
 /// Version of this crate, mirrored from Cargo.

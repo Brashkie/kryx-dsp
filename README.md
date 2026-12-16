@@ -55,11 +55,15 @@ for (const frame of frames) {
   resampling (Kaiser-windowed sinc); attenuates content above the new Nyquist.
   Also exposes `.isExact` and `.ratio`.
 - Effects (stateful, `.process(samples)` / `.reset()`): `DcBlocker(r?)`,
-  `Delay(maxSamples, delaySamples, feedback?, mix?)`, `Limiter(threshold?, release?)`.
+  `Delay(maxSamples, delaySamples, feedback?, mix?)`, `Limiter(threshold?, release?)`,
+  `Compressor(sampleRate, threshold, ratio, attackMs, releaseMs, kneeDb?, makeup?)`
+  with `.gainReductionDb`, and `Gate(sampleRate, threshold, attackMs, holdMs, releaseMs)`
+  with `.gain`.
 
 Every buffer operation also has an **in-place** form — `gainInPlace`,
 `clampInPlace`, `mixInPlace`, `softClipInPlace`, `gainDbInPlace`, and
-`processInPlace` on `Biquad`, `Equalizer`, `DcBlocker`, `Delay` and `Limiter` —
+`processInPlace` on `Biquad`, `Equalizer`, `DcBlocker`, `Delay`, `Limiter`,
+`Compressor` and `Gate` —
 which writes into the buffer you pass instead of copying the input and
 allocating a result. On a one-second buffer `gain` costs 126 µs and
 `gainInPlace` 4.4 µs, because almost all of the former is moving bytes. Use the
@@ -132,6 +136,22 @@ cargo run -q --release -p kryx-dsp --example verify_resample  # accuracy, SNR dB
 Before committing, format both sides: `npm run format:rust` (cargo fmt) and
 `npm run format` (biome).
 
+### Resampling without allocating
+
+A real-time audio callback must not reach the allocator. Everything else in this
+package can already run in place; the resampler could not, because its output
+changes length. `processInto` closes that:
+
+```ts
+const r = new SincResampler(48_000, 44_100, 16)
+const out = new Float32Array(r.maxOutputLen(blockSize))   // once, up front
+// ...in the callback:
+const produced = r.processInto(block, out)                // no allocation
+```
+
+It throws if `out` is shorter than `maxOutputLen` rather than silently dropping
+audio, and the refused call consumes nothing.
+
 ## Performance
 
 For a rational rate ratio — every standard pair, 48 kHz ↔ 44.1 kHz included —
@@ -154,6 +174,8 @@ was measured between two builds in the same session:
 | equalizer, 8 bands    | 657 µs    | 1 520×    |
 | biquad, one band      | 189 µs    | 5 300×    |
 | soft clip             | 68 µs     | 14 700×   |
+| compressor            | 619 µs    | 1 600×    |
+| gate                  | 231 µs    | 4 300×    |
 | peak / rms            | 13 / 8 µs | 75 000×+  |
 
 The resampler is 5–8× faster than `0.3.0` at identical accuracy (96–103 dB SNR

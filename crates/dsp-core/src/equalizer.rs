@@ -23,6 +23,16 @@ impl Equalizer {
         self
     }
 
+    /// The bands, in the order they are applied.
+    pub fn bands(&self) -> &[Biquad] {
+        &self.bands
+    }
+
+    /// The bands, mutably — to retune one without rebuilding the chain.
+    pub fn bands_mut(&mut self) -> &mut [Biquad] {
+        &mut self.bands
+    }
+
     /// Number of bands.
     pub fn len(&self) -> usize {
         self.bands.len()

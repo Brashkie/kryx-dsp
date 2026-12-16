@@ -54,15 +54,56 @@ export interface NativeInPlaceProcessor extends NativeProcessor {
   processInPlace(buf: Float32Array): void
 }
 
+/** Instance side of the native compressor. */
+export interface NativeCompressor extends NativeInPlaceProcessor {
+  readonly gainReductionDb: number
+}
+
+/** The `Compressor` constructor the native addon exports. */
+export interface NativeCompressorCtor {
+  new (
+    sampleRate: number,
+    threshold: number,
+    ratio: number,
+    attackMs: number,
+    releaseMs: number,
+    kneeDb?: number,
+    makeup?: number,
+  ): NativeCompressor
+}
+
+/** Instance side of the native gate. */
+export interface NativeGate extends NativeInPlaceProcessor {
+  readonly gain: number
+}
+
+/** The `Gate` constructor the native addon exports. */
+export interface NativeGateCtor {
+  new (
+    sampleRate: number,
+    threshold: number,
+    attackMs: number,
+    holdMs: number,
+    releaseMs: number,
+  ): NativeGate
+}
+
 /** The `Resampler` (linear) constructor the native addon exports. */
+export interface NativeLinearResampler extends NativeProcessor {
+  maxOutputLen(inputLen: number): number
+  processInto(input: Float32Array, out: Float32Array): number
+}
+
 export interface NativeResamplerCtor {
-  new (fromHz: number, toHz: number): NativeProcessor
+  new (fromHz: number, toHz: number): NativeLinearResampler
 }
 
 /** The `SincResampler` instance the native addon exports. */
 export interface NativeSinc extends NativeProcessor {
   readonly isExact: boolean
   readonly ratio: number
+  maxOutputLen(inputLen: number): number
+  processInto(input: Float32Array, out: Float32Array): number
 }
 
 /** The `SincResampler` constructor the native addon exports. */
@@ -110,6 +151,8 @@ export interface NativeBindings {
   clampInPlace(buf: Float32Array): void
   mixInPlace(dst: Float32Array, src: Float32Array): void
   softClipInPlace(buf: Float32Array, threshold: number): void
+  Compressor: NativeCompressorCtor
+  Gate: NativeGateCtor
   SincResampler: NativeSincCtor
   DcBlocker: NativeDcBlockerCtor
   Delay: NativeDelayCtor

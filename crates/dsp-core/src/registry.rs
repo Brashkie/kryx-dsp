@@ -6,7 +6,8 @@ use std::sync::Arc;
 use kc_core::pipeline::{StageConfig, StageRegistry};
 
 use crate::stages::{
-    BiquadStage, DcBlockerStage, DelayStage, GainStage, LimiterStage, ResampleStage, SoftClipStage,
+    BiquadStage, CompressorStage, DcBlockerStage, DelayStage, GainStage, GateStage, LimiterStage,
+    ResampleStage, SoftClipStage,
 };
 
 /// Register every DSP stage into `reg` under its `dsp.*` name.
@@ -68,6 +69,40 @@ pub fn register_dsp(reg: &mut StageRegistry) {
         Ok(Arc::new(DelayStage::new(max, delay, feedback, mix)) as _)
     });
 
+    reg.register("dsp.compress", |cfg: &StageConfig| {
+        let sample_rate = cfg.float("sample_rate").unwrap_or(48_000.0) as f32;
+        let threshold = cfg.float("threshold").unwrap_or(0.5) as f32;
+        let ratio = cfg.float("ratio").unwrap_or(4.0) as f32;
+        let attack_ms = cfg.float("attack_ms").unwrap_or(5.0) as f32;
+        let release_ms = cfg.float("release_ms").unwrap_or(100.0) as f32;
+        let knee_db = cfg.float("knee_db").unwrap_or(0.0) as f32;
+        let makeup = cfg.float("makeup").unwrap_or(1.0) as f32;
+        Ok(Arc::new(CompressorStage::new(
+            sample_rate,
+            threshold,
+            ratio,
+            attack_ms,
+            release_ms,
+            knee_db,
+            makeup,
+        )) as _)
+    });
+
+    reg.register("dsp.gate", |cfg: &StageConfig| {
+        let sample_rate = cfg.float("sample_rate").unwrap_or(48_000.0) as f32;
+        let threshold = cfg.float("threshold").unwrap_or(0.05) as f32;
+        let attack_ms = cfg.float("attack_ms").unwrap_or(1.0) as f32;
+        let hold_ms = cfg.float("hold_ms").unwrap_or(20.0) as f32;
+        let release_ms = cfg.float("release_ms").unwrap_or(100.0) as f32;
+        Ok(Arc::new(GateStage::new(
+            sample_rate,
+            threshold,
+            attack_ms,
+            hold_ms,
+            release_ms,
+        )) as _)
+    });
+
     reg.register("dsp.limiter", |cfg: &StageConfig| {
         let threshold = cfg.float("threshold").unwrap_or(0.9) as f32;
         let release = cfg.float("release").unwrap_or(0.999) as f32;
@@ -89,6 +124,8 @@ mod tests {
         let mut reg = StageRegistry::new();
         register_dsp(&mut reg);
         for name in [
+            "dsp.compress",
+            "dsp.gate",
             "dsp.gain",
             "dsp.filter",
             "dsp.resample",

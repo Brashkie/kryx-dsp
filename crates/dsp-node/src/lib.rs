@@ -15,7 +15,8 @@ use kryx_dsp::effects::{
     self, DcBlocker as CoreDcBlocker, Delay as CoreDelay, Limiter as CoreLimiter,
 };
 use kryx_dsp::{
-    samples, Biquad as CoreBiquad, Equalizer as CoreEq, LinearResampler, SincResampler as CoreSinc,
+    samples, Biquad as CoreBiquad, Compressor as CoreCompressor, Equalizer as CoreEq,
+    Gate as CoreGate, LinearResampler, SincResampler as CoreSinc,
 };
 
 /// Scale every sample by `factor` (linear gain). Returns a new buffer.
@@ -383,6 +384,32 @@ impl Resampler {
         Float32Array::new(self.inner.process(input.as_ref()))
     }
 
+    /// Upper bound on how many samples `processInto` can produce from
+    /// `inputLen` more input, given what is already buffered. Size your output
+    /// buffer with this.
+    #[napi(js_name = "maxOutputLen")]
+    pub fn max_output_len(&self, input_len: u32) -> u32 {
+        self.inner.max_output_len(input_len as usize) as u32
+    }
+
+    /// Resample into a buffer the caller owns, returning how many samples were
+    /// written — the allocation-free path, for an audio callback that must not
+    /// reach the allocator. Throws if `out` is shorter than `maxOutputLen`,
+    /// rather than silently dropping audio.
+    #[napi(js_name = "processInto")]
+    pub fn process_into(
+        &mut self,
+        input: Float32Array,
+        mut out: Float32Array,
+    ) -> napi::Result<u32> {
+        match self.inner.process_into(input.as_ref(), out.as_mut()) {
+            Some(n) => Ok(n as u32),
+            None => Err(napi::Error::from_reason(
+                "output buffer is shorter than maxOutputLen(input.length)",
+            )),
+        }
+    }
+
     /// Clear state (as if starting a fresh stream); keeps the rate ratio.
     #[napi]
     pub fn reset(&mut self) {
@@ -411,6 +438,32 @@ impl SincResampler {
     #[napi]
     pub fn process(&mut self, input: Float32Array) -> Float32Array {
         Float32Array::new(self.inner.process(input.as_ref()))
+    }
+
+    /// Upper bound on how many samples `processInto` can produce from
+    /// `inputLen` more input, given what is already buffered. Size your output
+    /// buffer with this.
+    #[napi(js_name = "maxOutputLen")]
+    pub fn max_output_len(&self, input_len: u32) -> u32 {
+        self.inner.max_output_len(input_len as usize) as u32
+    }
+
+    /// Resample into a buffer the caller owns, returning how many samples were
+    /// written — the allocation-free path, for an audio callback that must not
+    /// reach the allocator. Throws if `out` is shorter than `maxOutputLen`,
+    /// rather than silently dropping audio.
+    #[napi(js_name = "processInto")]
+    pub fn process_into(
+        &mut self,
+        input: Float32Array,
+        mut out: Float32Array,
+    ) -> napi::Result<u32> {
+        match self.inner.process_into(input.as_ref(), out.as_mut()) {
+            Some(n) => Ok(n as u32),
+            None => Err(napi::Error::from_reason(
+                "output buffer is shorter than maxOutputLen(input.length)",
+            )),
+        }
     }
 
     /// Clear state (fresh stream); keeps the rate ratio and kernel.
@@ -518,6 +571,130 @@ impl Delay {
 }
 
 /// A peak limiter — holds output below `threshold`.
+/// A feed-forward compressor with a soft knee.
+///
+/// Unlike `Limiter`, which refuses to let the signal past a ceiling, this
+/// reduces gain proportionally once the level crosses the threshold: above it,
+/// every `ratio` dB of input becomes 1 dB of output.
+#[napi]
+pub struct Compressor {
+    inner: CoreCompressor,
+}
+
+#[napi]
+impl Compressor {
+    /// `threshold` is linear full-scale (0.5 is about -6 dBFS), `ratio` is 1 or
+    /// more, and the times are in milliseconds. `kneeDb` defaults to a hard
+    /// corner and `makeup` to unity.
+    #[napi(constructor)]
+    pub fn new(
+        sample_rate: f64,
+        threshold: f64,
+        ratio: f64,
+        attack_ms: f64,
+        release_ms: f64,
+        knee_db: Option<f64>,
+        makeup: Option<f64>,
+    ) -> Self {
+        let inner = CoreCompressor::new(
+            sample_rate as f32,
+            threshold as f32,
+            ratio as f32,
+            attack_ms as f32,
+            release_ms as f32,
+        )
+        .with_knee_db(knee_db.unwrap_or(0.0) as f32)
+        .with_makeup(makeup.unwrap_or(1.0) as f32);
+        Self { inner }
+    }
+
+    /// Process a buffer. Returns a new buffer.
+    #[napi]
+    pub fn process(&mut self, input: Float32Array) -> Float32Array {
+        let mut v = input.as_ref().to_vec();
+        self.inner.process(&mut v);
+        Float32Array::new(v)
+    }
+
+    /// Process a buffer in place, without copying the input or allocating a
+    /// result.
+    #[napi(js_name = "processInPlace")]
+    pub fn process_in_place(&mut self, mut input: Float32Array) {
+        self.inner.process(input.as_mut());
+    }
+
+    /// Gain reduction currently applied, in dB (zero or negative). For meters.
+    #[napi(getter)]
+    pub fn gain_reduction_db(&self) -> f64 {
+        self.inner.gain_reduction_db() as f64
+    }
+
+    /// Clear state.
+    #[napi]
+    pub fn reset(&mut self) {
+        self.inner.reset();
+    }
+}
+
+/// A noise gate: silence below the threshold, pass above it.
+///
+/// `holdMs` keeps the gate open for a while after the signal drops back under
+/// the threshold, which stops it chattering on material that hovers near it.
+#[napi]
+pub struct Gate {
+    inner: CoreGate,
+}
+
+#[napi]
+impl Gate {
+    /// `threshold` is linear full-scale; the times are in milliseconds.
+    #[napi(constructor)]
+    pub fn new(
+        sample_rate: f64,
+        threshold: f64,
+        attack_ms: f64,
+        hold_ms: f64,
+        release_ms: f64,
+    ) -> Self {
+        Self {
+            inner: CoreGate::new(
+                sample_rate as f32,
+                threshold as f32,
+                attack_ms as f32,
+                hold_ms as f32,
+                release_ms as f32,
+            ),
+        }
+    }
+
+    /// Process a buffer. Returns a new buffer.
+    #[napi]
+    pub fn process(&mut self, input: Float32Array) -> Float32Array {
+        let mut v = input.as_ref().to_vec();
+        self.inner.process(&mut v);
+        Float32Array::new(v)
+    }
+
+    /// Process a buffer in place, without copying the input or allocating a
+    /// result.
+    #[napi(js_name = "processInPlace")]
+    pub fn process_in_place(&mut self, mut input: Float32Array) {
+        self.inner.process(input.as_mut());
+    }
+
+    /// Current gate gain, 0 (closed) to 1 (open). For meters.
+    #[napi(getter)]
+    pub fn gain(&self) -> f64 {
+        self.inner.gain() as f64
+    }
+
+    /// Close the gate and clear the detector.
+    #[napi]
+    pub fn reset(&mut self) {
+        self.inner.reset();
+    }
+}
+
 #[napi(js_name = "Limiter")]
 pub struct Limiter {
     inner: CoreLimiter,

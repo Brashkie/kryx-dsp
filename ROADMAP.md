@@ -41,10 +41,17 @@ need."
 
 ## H3 — Reach & effects
 
-- More effects: delay / echo, a simple compressor, a noise gate.
+- ✅ More effects: delay / echo _(0.2.0)_, a compressor and a noise gate
+  _(0.7.0)_ — both with soft knee / hold and metering, wired through the core,
+  the pipeline stages, the registry and the SDK.
+- ✅ Fuzzing + property tests on the resampler and filter stability _(0.7.0)_.
+  Found two real bugs on the first run: a panic when a chunk was shorter than
+  one output step (reachable at 192 kHz → 8 kHz), and a 16 GB allocation for an
+  absurd rate ratio.
+- ✅ An allocation-free resampling path (`process_into`), so the resampler can
+  be used in a real-time callback _(0.7.0)_.
 - A WASM target so the same DSP runs in the browser.
 - Richer diagnostics and a small CLI for offline processing.
-- Fuzzing + property tests on the resampler and filter stability.
 
 The public API (the SDK surface and the `dsp.*` stage names) is considered stable
 for `0.1.x`; internals may change freely as these land.

@@ -15,7 +15,7 @@ use kc_core::pipeline::{Stage, StageContext};
 use kc_core::types::MediaType;
 
 use crate::biquad::Biquad;
-use crate::effects::{DcBlocker, Delay, Limiter};
+use crate::effects::{Compressor, DcBlocker, Delay, Gate, Limiter};
 use crate::equalizer::Equalizer;
 use crate::resample::{LinearResampler, SincResampler};
 use crate::{bytes_to_f32, f32_to_bytes, samples};
@@ -279,6 +279,88 @@ impl Stage for DelayStage {
 }
 
 /// A peak-limiter stage.
+/// Pipeline stage wrapping [`Compressor`], registered as `dsp.compress`.
+#[derive(Debug)]
+pub struct CompressorStage {
+    compressor: Mutex<Compressor>,
+}
+
+impl CompressorStage {
+    /// See [`Compressor::new`]; `knee_db` and `makeup` are the optional extras.
+    pub fn new(
+        sample_rate: f32,
+        threshold: f32,
+        ratio: f32,
+        attack_ms: f32,
+        release_ms: f32,
+        knee_db: f32,
+        makeup: f32,
+    ) -> Self {
+        let compressor = Compressor::new(sample_rate, threshold, ratio, attack_ms, release_ms)
+            .with_knee_db(knee_db)
+            .with_makeup(makeup);
+        Self {
+            compressor: Mutex::new(compressor),
+        }
+    }
+}
+
+#[async_trait]
+impl Stage for CompressorStage {
+    fn name(&self) -> &'static str {
+        "dsp.compress"
+    }
+
+    async fn process(&self, buf: MediaBuffer, _ctx: &StageContext) -> Result<Vec<MediaBuffer>> {
+        let mut s = bytes_to_f32(buf.data());
+        self.compressor
+            .lock()
+            .expect("compressor mutex")
+            .process(&mut s);
+        Ok(vec![audio_frame_like(&buf, &s)?])
+    }
+}
+
+/// Pipeline stage wrapping [`Gate`], registered as `dsp.gate`.
+#[derive(Debug)]
+pub struct GateStage {
+    gate: Mutex<Gate>,
+}
+
+impl GateStage {
+    /// See [`Gate::new`].
+    pub fn new(
+        sample_rate: f32,
+        threshold: f32,
+        attack_ms: f32,
+        hold_ms: f32,
+        release_ms: f32,
+    ) -> Self {
+        Self {
+            gate: Mutex::new(Gate::new(
+                sample_rate,
+                threshold,
+                attack_ms,
+                hold_ms,
+                release_ms,
+            )),
+        }
+    }
+}
+
+#[async_trait]
+impl Stage for GateStage {
+    fn name(&self) -> &'static str {
+        "dsp.gate"
+    }
+
+    async fn process(&self, buf: MediaBuffer, _ctx: &StageContext) -> Result<Vec<MediaBuffer>> {
+        let mut s = bytes_to_f32(buf.data());
+        self.gate.lock().expect("gate mutex").process(&mut s);
+        Ok(vec![audio_frame_like(&buf, &s)?])
+    }
+}
+
 #[derive(Debug)]
 pub struct LimiterStage {
     limiter: Mutex<Limiter>,

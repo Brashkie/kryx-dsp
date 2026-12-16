@@ -23,8 +23,8 @@ export {
 export { Biquad } from './biquad.js'
 export { Equalizer } from './equalizer.js'
 export { Resampler, SincResampler } from './resampler.js'
-export { DcBlocker, Delay, Limiter } from './effects.js'
+export { Compressor, DcBlocker, Delay, Gate, Limiter } from './effects.js'
 export { native } from './native.js'
 
 /** Version of the `@kryxjs/dsp` package. */
-export const VERSION = '0.6.0'
+export const VERSION = '0.7.0'

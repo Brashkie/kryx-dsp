@@ -28,7 +28,10 @@ pub struct LinearResampler {
 impl LinearResampler {
     /// A resampler from `from_hz` to `to_hz`. Equal rates give a pass-through.
     pub fn new(from_hz: f32, to_hz: f32) -> Self {
-        let step = (from_hz as f64 / (to_hz as f64).max(1.0e-9)).max(1.0e-9);
+        // Bounded for the same reason as the sinc path: an absurd pair would
+        // otherwise ask for an unbounded number of output samples per buffer.
+        let step = (from_hz as f64 / (to_hz as f64).max(1.0e-9))
+            .clamp(1.0 / MAX_RATE_RATIO, MAX_RATE_RATIO);
         Self {
             step,
             pos: 0.0,
@@ -45,27 +48,53 @@ impl LinearResampler {
     /// Resample a buffer. Returns the output samples produced from this chunk;
     /// the fractional boundary is carried into the next call.
     pub fn process(&mut self, input: &[f32]) -> Vec<f32> {
+        let mut out = vec![0.0; self.max_output_len(input.len())];
+        let produced = self.process_into(input, &mut out).unwrap_or(0);
+        out.truncate(produced);
+        out
+    }
+
+    /// Upper bound on how many samples [`process_into`](Self::process_into)
+    /// can produce from an input of `input_len`.
+    pub fn max_output_len(&self, input_len: usize) -> usize {
+        if input_len == 0 {
+            return 0;
+        }
+        ((input_len as f64 - self.pos) / self.step).ceil().max(0.0) as usize + 2
+    }
+
+    /// Resample into a buffer the caller owns, returning how many samples were
+    /// written — the allocation-free path, for a real-time callback that must
+    /// not reach the allocator.
+    ///
+    /// Returns `None` and consumes nothing if `out` is shorter than
+    /// [`max_output_len`](Self::max_output_len).
+    pub fn process_into(&mut self, input: &[f32], out: &mut [f32]) -> Option<usize> {
+        if out.len() < self.max_output_len(input.len()) {
+            return None;
+        }
         let n = input.len();
         if n == 0 {
-            return Vec::new();
+            return Some(0);
         }
-        let mut out = Vec::with_capacity((n as f64 * self.ratio()) as usize + 1);
+        let mut k = 0usize;
         // Produce while both interpolation taps (floor(pos), floor(pos)+1) are
         // available inside this buffer. The last fractional sample is emitted on
         // the next call, where input[n-1] becomes the virtual index -1 (`prev`).
-        while self.pos < n as f64 - 1.0 {
+        while self.pos < n as f64 - 1.0 && k < out.len() {
             let i = self.pos.floor();
             let frac = (self.pos - i) as f32;
             let a = self.sample(input, i as i64);
             let b = self.sample(input, i as i64 + 1);
-            out.push(a + (b - a) * frac);
+            out[k] = a + (b - a) * frac;
+            k += 1;
             self.pos += self.step;
         }
         // Shift the reference frame: this buffer's last sample becomes `prev`.
         self.prev = input[n - 1];
         self.primed = true;
         self.pos -= n as f64;
-        out
+        Some(k)
     }
 
     /// Clear state (as if starting a fresh stream); keeps the rate ratio.
@@ -220,6 +249,14 @@ enum Phase {
     Interp { step: f64, frac: f64 },
 }
 
+/// Widest rate ratio either resampler will accept, in each direction.
+///
+/// 1024:1 covers every real conversion by a wide margin — 192 kHz down to
+/// 187 Hz. Without a bound, a nonsensical pair such as 1 µHz to 1 GHz asks for
+/// 10^18 output samples per buffer, which a fuzz test duly turned into a 16 GB
+/// allocation.
+const MAX_RATE_RATIO: f64 = 1024.0;
+
 /// Rows in the interpolated fallback grid.
 const INTERP_ROWS: usize = 512;
 
@@ -265,7 +302,8 @@ impl SincResampler {
         let taps = 2 * zc;
         let from = (from_hz as f64).max(1.0e-9);
         let to = (to_hz as f64).max(1.0e-9);
-        let cutoff = (to / from).clamp(1.0e-9, 1.0);
+        let ratio = (to / from).clamp(1.0 / MAX_RATE_RATIO, MAX_RATE_RATIO);
+        let cutoff = ratio.min(1.0);
 
         // Try to express the ratio exactly. `num` is how many distinct phases
         // the output visits, `den` how far the read head advances per output.
@@ -274,7 +312,7 @@ impl SincResampler {
                 Phase::Exact { num, den, p: 0 }
             }
             _ => Phase::Interp {
-                step: from / to,
+                step: 1.0 / ratio,
                 frac: 0.0,
             },
         };
@@ -288,7 +326,7 @@ impl SincResampler {
         Self {
             zc,
             taps,
-            ratio: to / from,
+            ratio,
             table,
             phase,
             buf: vec![0.0; taps - 1],
@@ -309,8 +347,38 @@ impl SincResampler {
 
     /// Resample a buffer, returning the samples produced from this chunk.
     pub fn process(&mut self, input: &[f32]) -> Vec<f32> {
+        let mut out = vec![0.0; self.max_output_len(input.len())];
+        let produced = self.process_into(input, &mut out).unwrap_or(0);
+        out.truncate(produced);
+        out
+    }
+
+    /// Upper bound on how many samples [`process_into`](Self::process_into)
+    /// can produce from `input_len` more input, given what is already buffered.
+    pub fn max_output_len(&self, input_len: usize) -> usize {
+        let len = self.buf.len() + input_len;
+        let consumed = self.n + self.zc;
+        if len <= consumed {
+            return 0;
+        }
+        // One output per `1 / ratio` input samples, plus slack for the frame
+        // the read head is sitting inside.
+        ((len - consumed) as f64 * self.ratio).ceil() as usize + 2
+    }
+
+    /// Resample into a buffer the caller owns, returning how many samples were
+    /// written — the allocation-free path, for a real-time callback that must
+    /// not reach the allocator.
+    ///
+    /// Returns `None` and consumes nothing if `out` is shorter than
+    /// [`max_output_len`](Self::max_output_len), so a short buffer can never
+    /// silently drop audio or desynchronise the stream.
+    pub fn process_into(&mut self, input: &[f32], out: &mut [f32]) -> Option<usize> {
+        if out.len() < self.max_output_len(input.len()) {
+            return None;
+        }
         if input.is_empty() {
-            return Vec::new();
+            return Some(0);
         }
         self.buf.extend_from_slice(input);
 
@@ -323,16 +391,17 @@ impl SincResampler {
         let buf = &self.buf[..];
 
         let mut n = self.n;
-        let mut out = Vec::with_capacity((input.len() as f64 * self.ratio) as usize + 1);
+        let mut k = 0usize;
 
         // `n + zc < len` is the same bound as the fractional form: the kernel
         // reads `buf[n - (zc - 1) ..= n + zc]`.
         match &mut self.phase {
             Phase::Exact { num, den, p } => {
-                while n + zc < len {
+                while n + zc < len && k < out.len() {
                     let row = &table[*p * taps..*p * taps + taps];
                     let w = &buf[n - (zc - 1)..n + zc + 1];
-                    out.push(dot_row(row, w));
+                    out[k] = dot_row(row, w);
+                    k += 1;
 
                     *p += *den;
                     n += *p / *num;
@@ -340,7 +409,7 @@ impl SincResampler {
                 }
             }
             Phase::Interp { step, frac } => {
-                while n + zc < len {
+                while n + zc < len && k < out.len() {
                     let fp = *frac * INTERP_ROWS as f64;
                     let pi = fp.floor() as usize;
                     let a = (fp - pi as f64) as f32;
@@ -349,7 +418,8 @@ impl SincResampler {
                     // both and the bounds check happens once per output sample.
                     let (t0, t1) = table[pi * taps..(pi + 2) * taps].split_at(taps);
                     let w = &buf[n - (zc - 1)..n + zc + 1];
-                    out.push(dot_phase(t0, t1, w, a));
+                    out[k] = dot_phase(t0, t1, w, a);
+                    k += 1;
 
                     *frac += *step;
                     let whole = frac.floor();
@@ -361,12 +431,20 @@ impl SincResampler {
         self.n = n;
 
         // Drop consumed samples, keeping `zc - 1` of left context.
+        //
+        // The read head can finish *past* the end of the buffer: when the rate
+        // ratio is large enough, a single output step skips more input than the
+        // chunk contained. So the drain is clamped to what is actually there
+        // and the surplus stays in `n`, which keeps the head in the right place
+        // once the next chunk arrives. Found by `robustness.rs`, and reachable
+        // with ordinary rates — 192 kHz to 8 kHz steps 24 samples at a time, so
+        // any chunk shorter than that used to panic here.
         if self.n > zc - 1 {
-            let drop = self.n - (zc - 1);
+            let drop = (self.n - (zc - 1)).min(self.buf.len());
             self.buf.drain(0..drop);
-            self.n = zc - 1;
+            self.n -= drop;
         }
-        out
+        Some(k)
     }
 
     /// Clear state (fresh stream); keeps the rate ratio and kernel.

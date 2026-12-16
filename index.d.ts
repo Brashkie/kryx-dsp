@@ -110,6 +110,19 @@ export declare class Resampler {
    * chunk may legitimately yield an empty buffer at a fractional boundary.
    */
   process(input: Float32Array): Float32Array
+  /**
+   * Upper bound on how many samples `processInto` can produce from
+   * `inputLen` more input, given what is already buffered. Size your output
+   * buffer with this.
+   */
+  maxOutputLen(inputLen: number): number
+  /**
+   * Resample into a buffer the caller owns, returning how many samples were
+   * written — the allocation-free path, for an audio callback that must not
+   * reach the allocator. Throws if `out` is shorter than `maxOutputLen`,
+   * rather than silently dropping audio.
+   */
+  processInto(input: Float32Array, out: Float32Array): number
   /** Clear state (as if starting a fresh stream); keeps the rate ratio. */
   reset(): void
 }
@@ -122,6 +135,19 @@ export declare class SincResampler {
   constructor(fromHz: number, toHz: number, quality?: number | undefined | null)
   /** Resample a buffer, returning the samples produced from this chunk. */
   process(input: Float32Array): Float32Array
+  /**
+   * Upper bound on how many samples `processInto` can produce from
+   * `inputLen` more input, given what is already buffered. Size your output
+   * buffer with this.
+   */
+  maxOutputLen(inputLen: number): number
+  /**
+   * Resample into a buffer the caller owns, returning how many samples were
+   * written — the allocation-free path, for an audio callback that must not
+   * reach the allocator. Throws if `out` is shorter than `maxOutputLen`,
+   * rather than silently dropping audio.
+   */
+  processInto(input: Float32Array, out: Float32Array): number
   /** Clear state (fresh stream); keeps the rate ratio and kernel. */
   reset(): void
   /**
@@ -165,7 +191,54 @@ export declare class Delay {
   /** Clear the delay line. */
   reset(): void
 }
-/** A peak limiter — holds output below `threshold`. */
+/**
+ * A peak limiter — holds output below `threshold`.
+ * A feed-forward compressor with a soft knee.
+ *
+ * Unlike `Limiter`, which refuses to let the signal past a ceiling, this
+ * reduces gain proportionally once the level crosses the threshold: above it,
+ * every `ratio` dB of input becomes 1 dB of output.
+ */
+export declare class Compressor {
+  /**
+   * `threshold` is linear full-scale (0.5 is about -6 dBFS), `ratio` is 1 or
+   * more, and the times are in milliseconds. `kneeDb` defaults to a hard
+   * corner and `makeup` to unity.
+   */
+  constructor(sampleRate: number, threshold: number, ratio: number, attackMs: number, releaseMs: number, kneeDb?: number | undefined | null, makeup?: number | undefined | null)
+  /** Process a buffer. Returns a new buffer. */
+  process(input: Float32Array): Float32Array
+  /**
+   * Process a buffer in place, without copying the input or allocating a
+   * result.
+   */
+  processInPlace(input: Float32Array): void
+  /** Gain reduction currently applied, in dB (zero or negative). For meters. */
+  get gainReductionDb(): number
+  /** Clear state. */
+  reset(): void
+}
+/**
+ * A noise gate: silence below the threshold, pass above it.
+ *
+ * `holdMs` keeps the gate open for a while after the signal drops back under
+ * the threshold, which stops it chattering on material that hovers near it.
+ */
+export declare class Gate {
+  /** `threshold` is linear full-scale; the times are in milliseconds. */
+  constructor(sampleRate: number, threshold: number, attackMs: number, holdMs: number, releaseMs: number)
+  /** Process a buffer. Returns a new buffer. */
+  process(input: Float32Array): Float32Array
+  /**
+   * Process a buffer in place, without copying the input or allocating a
+   * result.
+   */
+  processInPlace(input: Float32Array): void
+  /** Current gate gain, 0 (closed) to 1 (open). For meters. */
+  get gain(): number
+  /** Close the gate and clear the detector. */
+  reset(): void
+}
 export declare class Limiter {
   /** A limiter with linear `threshold` and `release` (0..1). */
   constructor(threshold: number, release: number)

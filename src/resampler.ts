@@ -1,14 +1,14 @@
 // Streaming sample-rate conversion. State carries across `process` calls, so a
 // stream can be resampled buffer by buffer with click-free seams.
 
-import { type NativeProcessor, type NativeSinc, native } from './native.js'
+import { type NativeLinearResampler, type NativeSinc, native } from './native.js'
 
 /**
  * Linear resampler — cheap and click-free, but not alias-free. For large
  * downsampling ratios prefer `SincResampler` (anti-aliased).
  */
 export class Resampler {
-  private readonly inner: NativeProcessor
+  private readonly inner: NativeLinearResampler
 
   /** A resampler from `fromHz` to `toHz`. Equal rates give a pass-through. */
   constructor(fromHz: number, toHz: number) {
@@ -21,6 +21,23 @@ export class Resampler {
    */
   process(input: Float32Array): Float32Array {
     return this.inner.process(input)
+  }
+
+  /**
+   * Upper bound on how many samples {@link processInto} can produce from
+   * `inputLen` more input. Size your output buffer with this.
+   */
+  maxOutputLen(inputLen: number): number {
+    return this.inner.maxOutputLen(inputLen)
+  }
+
+  /**
+   * Resample into a buffer you own, returning how many samples were written —
+   * the allocation-free path, for an audio callback that must not reach the
+   * allocator. Throws if `out` is shorter than {@link maxOutputLen}.
+   */
+  processInto(input: Float32Array, out: Float32Array): number {
+    return this.inner.processInto(input, out)
   }
 
   /** Clear state (as if starting a fresh stream); keeps the rate ratio. */
@@ -49,6 +66,26 @@ export class SincResampler {
     return this.inner.process(input)
   }
 
+  /**
+   * Upper bound on how many samples {@link processInto} can produce from
+   * `inputLen` more input. Size your output buffer with this.
+   */
+  maxOutputLen(inputLen: number): number {
+    return this.inner.maxOutputLen(inputLen)
+  }
+
+  /**
+   * Resample into a buffer you own, returning how many samples were written.
+   *
+   * This is the allocation-free path: a real-time audio callback must not
+   * reach the allocator, and every other operation in this package can already
+   * run in place — the resampler could not, because its output changes length.
+   * Throws if `out` is shorter than {@link maxOutputLen}, rather than silently
+   * dropping audio.
+   */
+  processInto(input: Float32Array, out: Float32Array): number {
+    return this.inner.processInto(input, out)
+  }
   /** Clear state (fresh stream); keeps the rate ratio and kernel. */
   reset(): void {
     this.inner.reset()

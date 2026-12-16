@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.7.0] — 2026-12-16
+
+Closes H3's effects and H2's last item, and adds the property and fuzz suite the
+package never had — which immediately found a bug reachable with ordinary rates.
+
+### Fixed
+- **Resampling in chunks shorter than one output step used to panic.** At
+  192 kHz → 8 kHz the read head advances 24 input samples per output, so any
+  buffer shorter than that left the head past the end of the internal buffer and
+  the drain went out of range. Reachable in 0.6.0 and earlier with real rate
+  pairs and small blocks. The drain is now clamped and the surplus is carried
+  into the next call; 48 kHz → 8 kHz in 3-sample chunks is now bit-identical to
+  one pass.
+- **An absurd rate pair could ask for a 16 GB allocation.** A ratio is now
+  clamped to 1024:1 in each direction — 192 kHz down to 187 Hz, well past any
+  real conversion — so `1 µHz → 1 GHz` no longer tries to produce 10^18 samples
+  from one buffer.
+
+Both were found by the new test suite rather than in use.
+
+### Added
+- **`Compressor`** — feed-forward, with threshold, ratio, attack, release, a
+  soft knee and makeup gain, plus `gain_reduction_db()` / `gainReductionDb` for
+  metering. Where `Limiter` refuses to let the signal past a ceiling, this
+  reduces gain proportionally: above the threshold, every `ratio` dB of input
+  becomes 1 dB of output.
+- **`Gate`** — threshold, attack, hold and release, with `gain()` for metering.
+  The hold keeps it from chattering on material that hovers near the threshold.
+- Both are wired through every layer: core, `dsp.compress` and `dsp.gate`
+  pipeline stages, the registry, the N-API class and the TypeScript SDK, with
+  in-place variants like the rest.
+- **`process_into` / `max_output_len`** on both resamplers (SDK `processInto` /
+  `maxOutputLen`). This is the last operation that could not run without
+  allocating, because its output changes length — which meant the resampler
+  could not be used in a real-time callback at all. It throws rather than
+  silently dropping audio when the buffer is too small.
+- `Equalizer::bands()` / `bands_mut()`, so a band can be retuned without
+  rebuilding the chain.
+- `crates/dsp-core/tests/robustness.rs` — 17 property and fuzz tests over every
+  processor: filter stability across the whole frequency and Q range, chunked
+  resampling against one pass, `process_into` against `process`, hostile input
+  (infinities, NaN, denormals, 1e30) panicking nowhere, silence in giving
+  silence out with no denormal state left behind, and empty buffers everywhere.
+  The generator is a plain xorshift, so a failure reproduces exactly with no
+  dependency added to do it.
+- Criterion cases for the two new effects.
+
+### Changed
+- The compressor computes its gain with an in-crate `log2` and `exp2` rather
+  than `log10` and `powf`. Measured at **1.52×** over the standard-library
+  version on a one-second buffer, with the outputs agreeing to 4.2e-7 — about
+  three ULP, and some eleven orders of magnitude below anything audible. Same
+  reasoning as the `tanh` work in 0.5.0: a library call in a per-sample loop is
+  the expensive part.
+
+Measured on one second of 48 kHz mono: compressor 619 µs (1 600× realtime),
+with a soft knee 733 µs, gate 231 µs (4 300×).
+
 ## [0.6.0] — 2026-12-15
 
 The JS↔native boundary (ROADMAP H2) and a denormal performance cliff found while
