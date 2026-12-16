@@ -52,8 +52,7 @@
     "README.es.md",
     "LICENSE",
     "NOTICE",
-    "CHANGELOG.md",
-    "PERF.md"
+    "CHANGELOG.md"
   ],
   "keywords": [
     "audio",

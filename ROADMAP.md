@@ -21,7 +21,6 @@ need."
 
 - ✅ A benchmark suite (criterion) for the resampler, plus an accuracy harness
   that reports SNR — no "faster than X" claims without reproducible benchmarks.
-  See [PERF.md](PERF.md).
 - ✅ SIMD-friendly inner loops (let the Rust auto-vectorizer work; measure before
   hand-writing anything). Done in 0.4.0: independent accumulators plus exact
   rational phases, 5–8× on the sinc resampler. Hand-written intrinsics, 

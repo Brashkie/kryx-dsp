@@ -5,7 +5,8 @@
 The JS↔native boundary (ROADMAP H2) and a denormal performance cliff found while
 measuring it. In-place calls are up to **30×** faster than the copying ones, and
 the recursive filters no longer cost **13–20×** more after a stretch of silence.
-Method and numbers in [PERF.md](PERF.md).
+Method and numbers are reproducible with `npm run bench:rust` and
+`npm run bench:native`.
 
 ### Added
 - In-place variants that write into the caller's `Float32Array` instead of
@@ -47,7 +48,7 @@ Method and numbers in [PERF.md](PERF.md).
 Filters, effects and sample math (ROADMAP H2), measured the same way the
 resampler was. `soft_clip` is **8.9×** faster, the 8-band equalizer **2.3×** and
 bit-identical, `rms` **3.9×**. Still no `unsafe`, no intrinsics, no second
-language. Method, numbers and the rejected approaches are in [PERF.md](PERF.md).
+language. Reproducible with `npm run bench:rust`.
 
 ### Changed
 - `soft_clip` no longer calls `f32::tanh`. That is a scalar library call, which
@@ -71,10 +72,9 @@ language. Method, numbers and the rejected approaches are in [PERF.md](PERF.md).
 - Tests: `tanh_fast` against `f32::tanh` over a dense sweep, oddness, bounds and
   near-monotonicity; `soft_clip` never exceeding its threshold (infinities
   included); and `pairing_is_bit_exact` for the equalizer.
-- [PERF.md](PERF.md) — restored (it was missing from the 0.4.0 commit) and
-  extended with the 0.5.0 findings, plus what was measured and dropped: a
-  two-sample unrolled biquad (0%), hand-forced lanes in `soft_clip` (0%), and
-  the note that AVX2 would reach 41 µs there but needs `unsafe` dispatch.
+- Measured and dropped, for the record: a two-sample unrolled biquad (0%),
+  hand-forced lanes in `soft_clip` (0%), and AVX2 reaching 41 µs there at the
+  cost of `unsafe` runtime dispatch.
 
 ### Unchanged
 - A single `Biquad` stays latency-bound at about 4 ns per sample; the win needed
@@ -86,7 +86,7 @@ language. Method, numbers and the rejected approaches are in [PERF.md](PERF.md).
 Resampler performance (ROADMAP H2). The sinc resampler is **5–8× faster** at
 identical accuracy, and the win is algorithmic: no `unsafe`, no intrinsics, no
 second language. Full method, numbers and the rejected approaches are in
-[PERF.md](PERF.md).
+`npm run bench:rust`.
 
 ### Changed
 - `SincResampler` now resolves the rate ratio exactly when both rates are whole
@@ -110,9 +110,8 @@ second language. Full method, numbers and the rejected approaches are in
 - `benches/resample.rs` — criterion benchmark suite for both resamplers.
 - `examples/verify_resample.rs` — accuracy harness: resamples a tone and reports
   SNR against the analytic result.
-- [PERF.md](PERF.md) — methodology, measurements, and what was dropped and why
-  (SIMD intrinsics, `target-cpu=native`, and a Zig `@Vector` kernel all measured
-  0% once the table layout was fixed).
+- Measured and dropped, for the record: SIMD intrinsics, `target-cpu=native`
+  and a Zig `@Vector` kernel all measured 0% once the table layout was fixed.
 - Tests: exact-path coverage for standard rate pairs, no-drift over a 200-chunk
   stream, and the interpolated fallback.
 

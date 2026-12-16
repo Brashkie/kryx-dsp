@@ -176,9 +176,9 @@ every implementation. No other language earned a place. The best result
 elsewhere was 13% on one operation already running at 15 000× realtime, and Rust
 won the other two kernels outright.
 
-[PERF.md](./PERF.md) has the method, the numbers, the approaches that were
-measured and dropped for buying nothing, and a note on which conclusions were
-measured on hardware that turned out not to be trustworthy for the question.
+Every figure here comes from the benchmarks in this repository, and nothing is
+claimed that they do not reproduce. Run them yourself with `npm run bench:rust`
+and `npm run bench:native`.
 
 ## Roadmap
 

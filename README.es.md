@@ -178,9 +178,9 @@ las implementaciones. Ningún otro lenguaje se ganó el lugar. Lo mejor que logr
 otro fue un 14% en una sola operación que ya corre a 15 000× tiempo real, y Rust
 ganó los otros dos kernels de punta a punta.
 
-En [PERF.md](./PERF.md) está el método, los números, lo que se midió y se
-descartó por no ganar nada, y una nota sobre qué conclusiones se midieron en
-hardware que resultó no ser confiable para esa pregunta.
+Cada número de acá sale de los benchmarks de este repositorio, y no se afirma
+nada que ellos no reproduzcan. Corrélos vos mismo con `npm run bench:rust` y
+`npm run bench:native`.
 
 ## Roadmap
 
